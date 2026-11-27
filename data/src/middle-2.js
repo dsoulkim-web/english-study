@@ -43,7 +43,7 @@ addWords("middle", [
   "award|n.|상|He won an award for his science project.|그는 과학 프로젝트로 상을 받았다.|prize|penalty",
   "awful|adj.|끔찍한|The weather was awful yesterday.|어제 날씨는 끔찍했다.|terrible, dreadful|wonderful",
   "behave|v.|행동하다, 예의 바르게 굴다|Please behave yourself in class.|수업 시간에는 예의 바르게 행동하세요.|act, conduct oneself|misbehave",
-  "bet|v.|틀림없다, 내기하다|I bet he will be late again.|그가 또 늦을 게 틀림없어.|wager|",
+  "bet|v.|내기하다, (I bet) 틀림없다|I bet he will be late again.|그가 또 늦을 게 틀림없어.|wager|",
   "bill|n.|계산서, 지폐|Can we have the bill, please?|계산서 좀 주시겠어요?|check, invoice|",
   "biology|n.|생물학|Biology is my favorite subject.|생물은 내가 가장 좋아하는 과목이다.|life science|",
   "bite|v.|물다|Be careful, the dog might bite.|조심해, 그 개가 물 수도 있어.|nip, chew|",

@@ -105,7 +105,7 @@ addWords("high", [
   "version|n.|판, 버전|Download the latest version of the app.|앱의 최신 버전을 내려받으세요.|edition, form|",
   "vertical|adj.|수직의|Draw a vertical line.|수직선을 그려라.|upright|horizontal",
   "via|prep.|~을 거쳐, ~을 통해|We flew to Paris via London.|우리는 런던을 거쳐 파리로 갔다.|through, by way of|",
-  "vice|n.|악덕, 부-|Greed is a vice.|탐욕은 악덕이다.|sin, wrong|virtue",
+  "vice|n.|악덕, 악습|Greed is a vice.|탐욕은 악덕이다.|sin, wrong|virtue",
   "victim|n.|피해자, 희생자|The victims of the flood need help.|홍수 피해자들은 도움이 필요하다.|sufferer, casualty|",
   "vigorous|adj.|활발한, 격렬한|Vigorous exercise makes you sweat.|격렬한 운동을 하면 땀이 난다.|energetic, intense|weak",
   "violate|v.|위반하다, 침해하다|He violated the traffic laws.|그는 교통 법규를 위반했다.|break, disobey|obey",

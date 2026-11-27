@@ -49,7 +49,7 @@ addWords("toeic", [
   "facilitator|n.|진행자, 조력자|The workshop facilitator was very helpful.|워크숍 진행자는 매우 도움이 되었다.|moderator, helper|",
   "fiscal year|n.|회계 연도|Our fiscal year begins in April.|우리 회계 연도는 4월에 시작된다.|financial year|",
   "fixture|n.|설비, 붙박이 가구|The light fixtures need replacing.|조명 설비를 교체해야 한다.|fitting, installation|",
-  "fleet|n.|(차량, 선박의) 무리|The company has a fleet of delivery trucks.|그 회사는 배송 트럭을 여러 대 보유하고 있다.|group, convoy|",
+  "fleet|n.|(차량·선박의) 무리, 선단|The company has a fleet of delivery trucks.|그 회사는 배송 트럭을 여러 대 보유하고 있다.|group, convoy|",
   "franchise|n.|가맹점, 판매권|He owns a fast-food franchise.|그는 패스트푸드 가맹점을 소유하고 있다.|license, chain|",
   "gadget|n.|기기, 장치|This gadget makes cooking easier.|이 기기는 요리를 더 쉽게 해 준다.|device, tool|",
   "gauge|v.|측정하다, 판단하다|We use surveys to gauge customer satisfaction.|우리는 설문 조사로 고객 만족도를 측정한다.|measure, assess|",

@@ -21,7 +21,7 @@ addWords("high", [
   "allergy|n.|알레르기|I have an allergy to peanuts.|나는 땅콩 알레르기가 있다.|sensitivity|",
   "alternative|n.|대안|We need an alternative to plastic.|우리는 플라스틱의 대안이 필요하다.|option, substitute|",
   "ambition|n.|야망, 포부|Her ambition is to be a doctor.|그녀의 꿈은 의사가 되는 것이다.|aspiration, goal|",
-  "ample|adj.|충분한|We have ample time to prepare.|우리는 준비할 시간이 충분하다.|plenty, abundant|insufficient",
+  "ample|adj.|충분한|We have ample time to prepare.|우리는 준비할 시간이 충분하다.|plentiful, abundant|insufficient",
   "amuse|v.|즐겁게 하다|The clown amused the children.|광대가 아이들을 즐겁게 했다.|entertain|bore",
   "analogy|n.|유사점, 비유|He used an analogy to explain the idea.|그는 그 개념을 설명하기 위해 비유를 사용했다.|comparison|",
   "annual|adj.|매년의, 연례의|The annual festival is held in May.|연례 축제는 5월에 열린다.|yearly|",

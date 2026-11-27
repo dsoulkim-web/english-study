@@ -2,9 +2,15 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>영단어 공부</title>
-  <meta name="description" content="중고등 필수, 토익, 텝스 영단어를 하루 20개씩 발음과 함께 공부하는 앱">
+  <meta name="description" content="중고등 필수, 토익, 텝스 영단어 3,085개를 퀴즈와 게임으로 익히는 앱">
+  <meta name="theme-color" content="#4f6cf7">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="영단어 공부">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -23,7 +29,8 @@
     <button data-go="words"><span>📚</span>단어장</button>
     <button data-go="quiz"><span>📝</span>퀴즈</button>
     <button data-go="games"><span>🎮</span>게임</button>
-    <button data-go="wrong"><span>❗</span>오답 노트</button>
+    <button data-go="wrong"><span>❗</span>오답</button>
+    <button data-go="progress"><span>📊</span>기록</button>
   </nav>
 
   <div id="modal" class="modal" hidden>
@@ -36,8 +43,14 @@
   <div id="toast" class="toast" hidden></div>
 
   <script src="data/words.js"></script>
+  <script src="js/stats.js"></script>
   <script src="js/store.js"></script>
   <script src="js/pronounce.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/cloud.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+  </script>
 </body>
 </html>

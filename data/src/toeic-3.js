@@ -84,7 +84,7 @@ addWords("toeic", [
   "notice|n.|공지, 통지|Prices may change without notice.|가격은 예고 없이 바뀔 수 있습니다.|announcement, warning|",
   "occupy|v.|차지하다, 사용하다|The company occupies the top floor.|그 회사는 꼭대기 층을 사용한다.|take up, fill|vacate",
   "offering|n.|제공물, 상품|The store expanded its product offerings.|그 가게는 판매 상품을 늘렸다.|product, selection|",
-  "on-site|adj.|현장의|There is on-site parking for guests.|손님용 현장 주차장이 있다.|local|off-site",
+  "on-site|adj.|현장의|There is on-site parking for guests.|손님용 현장 주차장이 있다.|in-house|off-site",
   "opening|n.|공석, 개장|We have an opening for a sales manager.|영업 관리자 자리가 비어 있습니다.|vacancy, launch|closing",
   "operation|n.|운영, 작업|The factory is in operation 24 hours.|그 공장은 24시간 가동 중이다.|running, function|",
   "outlet|n.|할인점, 콘센트, 판로|The company has outlets in every city.|그 회사는 모든 도시에 매장이 있다.|store, socket|",

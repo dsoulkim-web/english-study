@@ -109,9 +109,17 @@
     return esc(sentence).replace(re, "<mark>$1</mark>");
   }
 
+  // 예문 속 불규칙 변화형 (빈칸 문제, 강조 표시용)
+  const IRREGULAR = {
+    fight: "fought", hide: "hid|hidden", lead: "led", lose: "lost", steal: "stole|stolen", cling: "clung",
+    overcome: "overcame", shrink: "shrank|shrunk", withdraw: "withdrew|withdrawn", undertake: "undertook|undertaken",
+    uphold: "upheld", underwrite: "underwrote|underwritten", bury: "buried|buries", deny: "denied|denies", defy: "defied|defies",
+    "résumé": "résumé",
+  };
   function wordRegex(word) {
     const stem = word.length > 4 ? word.replace(/(e|y)$/, "") : word;
-    return new RegExp("\\b(" + stem.replace(/[-]/g, "\\-") + "[a-z]*)\\b", "i");
+    const forms = [stem.replace(/[-]/g, "\\-") + "[a-z]*"].concat(IRREGULAR[word] ? IRREGULAR[word].split("|") : []);
+    return new RegExp("(?<![\\p{L}])(" + forms.join("|") + ")(?![\\p{L}])", "iu");
   }
 
   // 단어 전체 정보 (카드 뒷면, 모달에서 공통 사용)
@@ -200,6 +208,7 @@
       '<div class="xpbar"><div style="width:' + Math.round((lv.cur / lv.need) * 100) + '%"></div></div>' +
       '<div class="muted tiny">Lv.' + lv.lv + " · 다음 레벨까지 " + (lv.need - lv.cur) + " XP · 연속 " + st.streak + "일째</div>" +
       "</section>" +
+      weeklyCard() +
       '<section class="card"><h3>빠른 퀴즈 <small class="muted">10문제</small></h3><div class="preset-grid">' +
       PRESETS.slice(0, 4)
         .map((p) => '<button class="preset" data-preset="' + p.id + '"><b>' + p.name + "</b><span>" + esc(p.desc) + "</span></button>")
@@ -250,6 +259,18 @@
         S.save();
         viewHome();
       })
+    );
+  }
+
+  function weeklyCard() {
+    const w = window.Stats.weekStats(S.state, window.Stats.weekOf(S.today()));
+    const C = window.Cloud;
+    const login = C && C.enabled && !C.user ? '<div class="muted tiny">로그인하면 기록이 계정에 저장돼요 · <button class="link" data-go="progress">로그인</button></div>' : "";
+    return (
+      '<section class="card weekly"><div class="row between"><div><h3>📝 이번 주 시험</h3>' +
+      '<div class="muted tiny">' + w.label + " · 이번 주 " + w.learned + "단어 학습 · " +
+      (w.best ? "최고 " + Math.round((w.best.score / w.best.total) * 100) + "점" : "아직 안 봤어요") + "</div></div>" +
+      '<button class="btn primary" data-go="progress">' + (w.best ? "기록 보기" : "시험 보기") + "</button></div>" + login + "</section>"
     );
   }
 
@@ -571,11 +592,13 @@
     const wrong = [];
     let keyHandler = null;
     let lastMode = null;
+    const answers = [];
+    const exam = !!opts.exam;
 
     function next() {
       if (i >= order.length) {
         document.removeEventListener("keydown", keyHandler);
-        return opts.onDone({ correct, total: order.length, wrong });
+        return opts.onDone({ correct, total: order.length, wrong, answers });
       }
       // 같은 유형이 연달아 나오지 않게
       let pool = opts.modes.length > 1 ? opts.modes.filter((m) => m !== lastMode) : opts.modes;
@@ -588,9 +611,10 @@
         '<div class="progress"><div style="width:' + Math.round((i / order.length) * 100) + '%"></div></div>' +
         '<section class="card quiz">' +
         '<div class="q-tags"><span class="qtag ' + meta.type + '">' + (meta.type === "obj" ? "객관식" : "주관식") + '</span><span class="qtag">' + meta.skill + "</span><span class=\"qtag plain\">" + esc(meta.name) + "</span>" +
-        (combo >= 2 ? '<span class="qtag combo">🔥 ' + combo + "연속</span>" : "") + "</div>" +
+        (combo >= 2 && !exam ? '<span class="qtag combo">🔥 ' + combo + "연속</span>" : "") + "</div>" +
         questionHtml(q) + '<div class="feedback" hidden></div></section>'
       );
+      if (exam && $("#spell-hint")) $("#spell-hint").remove();
       if (q.speak) P.speakWord(q.w.word, "us");
       $$("[data-slow]").forEach((b) => b.addEventListener("click", () => P.speakSlow(b.dataset.slow)));
       let answered = false;
@@ -606,6 +630,17 @@
         } else {
           combo = 0;
           if (!wrong.includes(q.w)) wrong.push(q.w);
+        }
+        answers.push({ w: q.w, ok, mode: q.mode, given: q.options ? (picked != null ? q.options[picked] : "") : typedVal || "", answer: q.options ? q.options[q.answer] : q.answer });
+        if (exam) {
+          // 시험 중에는 정답을 보여 주지 않고 바로 다음 문제로
+          if (q.options && picked != null) $$(".choice")[picked].classList.add("picked");
+          $$(".choice").forEach((b) => (b.disabled = true));
+          setTimeout(() => {
+            i++;
+            next();
+          }, 300);
+          return;
         }
         if (q.options) {
           $$(".choice").forEach((b, idx) => {
@@ -659,10 +694,10 @@
           if (!norm(v)) return;
           input.disabled = true;
           const ok = norm(v) === norm(q.answer);
-          input.classList.add(ok ? "good" : "bad");
+          if (!exam) input.classList.add(ok ? "good" : "bad");
           finish(ok, null, v.trim());
         });
-        $("#spell-hint").addEventListener("click", () => ($("#hint").hidden = false));
+        if ($("#spell-hint")) $("#spell-hint").addEventListener("click", () => ($("#hint").hidden = false));
         $("#spell-skip").addEventListener("click", () => {
           input.disabled = true;
           finish(false);
@@ -886,6 +921,130 @@
     );
     $("#wr-quiz").addEventListener("click", () => quiz(ALL_MODES.filter((m) => MODES[m].type === "obj")));
     $("#wr-spell").addEventListener("click", () => quiz(["spell", "dictation", "blanktype"]));
+  }
+
+  // ---------- 기록 (진도, 주간 시험, 로그인) ----------
+  const TEST_COUNT = 30;
+  const TEST_MODES = ["en2ko", "ko2en", "syn", "blank", "spellpick", "listen2en", "spell", "blanktype", "dictation"];
+  const thisWeek = () => window.Stats.weekOf(S.today());
+
+  function testWords() {
+    const st = S.state;
+    const week = thisWeek();
+    const days = window.Stats.weekDays(week);
+    const byKey = (k) => S.wordByKey[k];
+    const weekLearned = Object.keys(st.learned).filter((k) => days.includes(st.learned[k].date)).map(byKey).filter(Boolean);
+    const wrongs = S.wrongWords();
+    let pool = Array.from(new Set(S.shuffle(weekLearned).concat(sample(wrongs, 10))));
+    if (pool.length < TEST_COUNT) {
+      const more = S.shuffle(S.learnedWords().filter((w) => !pool.includes(w)));
+      pool = pool.concat(more.slice(0, TEST_COUNT - pool.length));
+    }
+    if (pool.length < TEST_COUNT) {
+      const more = S.shuffle(S.setById[st.setId].words.filter((w) => !pool.includes(w)));
+      pool = pool.concat(more.slice(0, TEST_COUNT - pool.length));
+    }
+    return sample(pool, TEST_COUNT);
+  }
+
+  function startWeeklyTest() {
+    const week = thisWeek();
+    const words = testWords();
+    runQuiz({
+      title: "주간 시험",
+      words,
+      modes: TEST_MODES,
+      exam: true,
+      onDone: (res) => {
+        const score = Math.round((res.correct / res.total) * 100);
+        const attempt = S.state.tests.filter((t) => t.week === week).length + 1;
+        S.addTest({ week, date: new Date().toISOString(), setId: S.state.setId, score: res.correct, total: res.total, attempt, wrong: res.wrong.map(S.keyOf) });
+        updateTopbar();
+        render(
+          '<section class="card result"><h2>주간 시험 결과</h2>' +
+          '<div class="score">' + score + "점</div>" +
+          "<p>" + res.correct + " / " + res.total + " 정답 · " + window.Stats.weekLabel(week) + " 주 " + attempt + "번째 응시</p>" +
+          (window.Cloud && window.Cloud.user ? '<p class="muted tiny">결과가 계정에 저장되었어요.</p>' : "") +
+          '<div class="row gap wrap">' +
+          (res.wrong.length ? '<button class="btn primary" id="t-retry">틀린 ' + res.wrong.length + "개 다시 풀기</button>" : "") +
+          '<button class="btn" data-go="progress">📊 기록 보기</button></div>' +
+          '<h3>문제별 결과</h3><ul class="answers">' +
+          res.answers
+            .map(
+              (a) =>
+                '<li class="' + (a.ok ? "ok" : "no") + '"><span>' + (a.ok ? "⭕" : "❌") + "</span>" +
+                '<div><button class="link" data-open="' + esc(S.keyOf(a.w)) + '">' + esc(a.w.word) + "</button> " + esc(a.w.meaning) +
+                '<div class="muted tiny">' + esc(MODES[a.mode].name) + (a.ok ? "" : " · 내 답: " + esc(a.given || "(모름)") + " · 정답: " + esc(a.answer)) + "</div></div></li>"
+            )
+            .join("") +
+          "</ul></section>"
+        );
+        if ($("#t-retry")) $("#t-retry").addEventListener("click", () => retryLoop(res.wrong));
+      },
+    });
+  }
+
+  function accountCard() {
+    const C = window.Cloud;
+    if (!C || !C.enabled)
+      return '<section class="card"><h3>👤 계정</h3><p class="muted tiny">로그인 기능이 아직 설정되지 않았어요. 지금은 이 기기에만 기록이 저장돼요.</p></section>';
+    if (!C.user)
+      return (
+        '<section class="card"><h3>👤 로그인</h3><p class="muted">로그인하면 기록이 계정에 저장되어 휴대폰과 컴퓨터에서 이어서 공부할 수 있고, 주간 결과가 선생님께 전달돼요.</p>' +
+        '<button class="btn primary big" id="login">Google 계정으로 로그인</button></section>'
+      );
+    return (
+      '<section class="card account"><h3>👤 ' + esc(C.user.displayName || "학생") + "</h3>" +
+      '<div class="muted tiny">' + esc(C.user.email || "") + " · " + esc(C.status || "동기화됨") + "</div>" +
+      '<button class="link" id="logout">로그아웃</button></section>'
+    );
+  }
+
+  function viewProgress() {
+    const st = S.state;
+    const St = window.Stats;
+    const week = thisWeek();
+    const w = St.weekStats(st, week);
+    const days = St.weekDays(week);
+    const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
+    const weeks = [];
+    for (let k = 0; k < 8; k++) weeks.push(St.weekStats(st, St.shiftWeek(week, -k)));
+    const pctTxt = (s) => (s.best ? Math.round((s.best.score / s.best.total) * 100) + "점" : "-");
+
+    render(
+      accountCard() +
+      '<section class="card"><h3>📅 이번 주 (' + w.label + ")</h3>" +
+      '<div class="week-dots">' +
+      days.map((d, k) => '<div class="' + (w.studyDays.includes(d) ? "on" : "") + (d === S.today() ? " today" : "") + '"><b>' + dayNames[k] + "</b><span>" + (w.studyDays.includes(d) ? "✓" : "") + "</span></div>").join("") +
+      "</div>" +
+      '<div class="stat-grid">' +
+      '<div><b>' + w.learned + "</b><span>새로 배운 단어</span></div>" +
+      '<div><b>' + w.answered + "</b><span>푼 문제</span></div>" +
+      '<div><b>' + (w.accuracy == null ? "-" : w.accuracy + "%") + "</b><span>정답률</span></div>" +
+      '<div><b>' + pctTxt(w) + "</b><span>주간 시험</span></div>" +
+      "</div></section>" +
+      '<section class="card test-card"><h3>📝 주간 시험</h3>' +
+      '<p class="muted">이번 주에 배운 단어와 오답 노트에서 ' + TEST_COUNT + "문제가 나와요. 객관식과 주관식이 섞여 있고, 다 풀 때까지 정답은 보여 주지 않아요.</p>" +
+      (w.tests.length ? '<p class="tiny">이번 주 응시 ' + w.tests.length + "번 · 최고 " + pctTxt(w) + "</p>" : "") +
+      '<button class="btn primary big" id="weekly-test">' + (w.tests.length ? "다시 응시하기" : "시험 시작") + "</button></section>" +
+      '<section class="card"><h3>📈 주간 기록</h3><table class="weeks"><thead><tr><th>주</th><th>배운 단어</th><th>문제</th><th>정답률</th><th>시험</th></tr></thead><tbody>' +
+      weeks
+        .map((s) => "<tr><td>" + s.label + "</td><td>" + s.learned + "</td><td>" + s.answered + "</td><td>" + (s.accuracy == null ? "-" : s.accuracy + "%") + "</td><td>" + pctTxt(s) + "</td></tr>")
+        .join("") +
+      "</tbody></table></section>" +
+      '<section class="card"><h3>📚 단어장별 진도</h3>' +
+      S.sets
+        .map((s) => {
+          const n = S.learnedWords(s.id).length;
+          const p = Math.round((n / s.words.length) * 100);
+          return '<div class="set-prog"><div class="row"><b>' + esc(s.name) + '</b><span class="muted tiny">' + n + " / " + s.words.length + " (" + p + '%)</span></div><div class="progress"><div style="width:' + p + '%"></div></div></div>';
+        })
+        .join("") +
+      '<button class="btn wide" data-go="wrong">❗ 오답 노트 (' + S.wrongWords().length + "개)</button></section>"
+    );
+    $("#weekly-test").addEventListener("click", startWeeklyTest);
+    if ($("#login")) $("#login").addEventListener("click", () => window.Cloud.signIn().catch((e) => toast("로그인하지 못했어요: " + (e.code || e.message))));
+    if ($("#logout")) $("#logout").addEventListener("click", () => window.Cloud.signOut());
   }
 
   // ---------- 게임 ----------
@@ -1145,7 +1304,7 @@
   }
 
   // ---------- 라우팅 ----------
-  const routes = { home: viewHome, daily: viewDaily, "daily-cards": viewDailyCards, words: viewWords, quiz: viewQuiz, games: viewGames, wrong: viewWrong };
+  const routes = { home: viewHome, daily: viewDaily, "daily-cards": viewDailyCards, words: viewWords, quiz: viewQuiz, games: viewGames, wrong: viewWrong, progress: viewProgress };
   function route() {
     closeModal();
     const name = (location.hash || "#home").slice(1);
@@ -1162,5 +1321,10 @@
     },
     true
   );
+  window.addEventListener("cloud-change", () => {
+    updateTopbar();
+    // 홈이나 기록 화면을 보고 있을 때만 다시 그린다 (퀴즈 도중에는 그대로)
+    if ($(".hero") || $("#weekly-test")) route();
+  });
   route();
 })();

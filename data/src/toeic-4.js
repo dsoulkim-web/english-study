@@ -5,7 +5,7 @@ addWords("toeic", [
   "portfolio|n.|포트폴리오, 작품집|Designers must submit a portfolio.|디자이너는 포트폴리오를 제출해야 한다.|collection, folder|",
   "position|n.|직책, 위치|She applied for the position of editor.|그녀는 편집자 직책에 지원했다.|job, post|",
   "premium|n.|보험료, 할증금|Insurance premiums are going up.|보험료가 오르고 있다.|payment, extra charge|discount",
-  "prescription|n.|처방전|You need a prescription for this medicine.|이 약에는 처방전이 필요하다.|order, recipe|",
+  "prescription|n.|처방전|You need a prescription for this medicine.|이 약에는 처방전이 필요하다.|medication order|",
   "presently|adv.|현재, 곧|The manager is presently on vacation.|관리자는 현재 휴가 중이다.|currently, soon|",
   "preside|v.|주재하다|The CEO presided over the meeting.|최고 경영자가 회의를 주재했다.|chair, lead|",
   "prestigious|adj.|명망 있는|He graduated from a prestigious university.|그는 명문 대학을 졸업했다.|respected, renowned|unknown",

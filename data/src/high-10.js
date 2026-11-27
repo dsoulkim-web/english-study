@@ -36,7 +36,7 @@ addWords("high", [
   "perilous|adj.|위험한|It was a perilous journey.|그것은 위험한 여정이었다.|dangerous, risky|safe",
   "prudence|n.|신중함|Prudence is needed with money.|돈에는 신중함이 필요하다.|caution, wisdom|recklessness",
   "reverence|n.|존경, 경외|They spoke of him with reverence.|그들은 경외심을 가지고 그에 대해 말했다.|respect, awe|contempt",
-  "stoic|adj.|금욕적인, 냉정한|She remained stoic in pain.|그녀는 고통 속에서도 꿋꿋했다.|patient, unemotional|emotional",
+  "stoic|adj.|감정을 드러내지 않는, 극기의|She remained stoic in pain.|그녀는 고통 속에서도 꿋꿋했다.|patient, unemotional|emotional",
   "tumultuous|adj.|격동의, 떠들썩한|They received a tumultuous welcome.|그들은 떠들썩한 환영을 받았다.|turbulent, noisy|calm",
   "verbatim|adv.|말 그대로|He repeated the speech verbatim.|그는 연설을 한 마디도 다르지 않게 반복했다.|word for word, exactly|",
   "negligent|adj.|태만한, 부주의한|The driver was negligent.|그 운전자는 부주의했다.|careless, neglectful|careful",

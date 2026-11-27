@@ -93,7 +93,7 @@ addWords("middle", [
   "shine|v.|빛나다|The sun is shining brightly.|해가 밝게 빛나고 있다.|glow, gleam|",
   "shock|v.|충격을 주다|The news shocked everyone.|그 소식은 모두에게 충격을 주었다.|surprise, stun|",
   "sight|n.|시력, 광경|The sunset was a beautiful sight.|일몰은 아름다운 광경이었다.|view, vision|",
-  "signal|n.|신호|Wait for the green signal.|초록 신호를 기다려라.|sign, sign|",
+  "signal|n.|신호|Wait for the green signal.|초록 신호를 기다려라.|sign, cue|",
   "silence|n.|침묵, 고요|There was a long silence.|긴 침묵이 흘렀다.|quiet, stillness|noise",
   "similar|adj.|비슷한|My sister and I have similar tastes.|언니와 나는 취향이 비슷하다.|alike, same|different",
   "situation|n.|상황|We are in a difficult situation.|우리는 어려운 상황에 있다.|circumstance, condition|",

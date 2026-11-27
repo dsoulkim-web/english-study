@@ -85,7 +85,7 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2
 .pill { background: var(--primary-soft); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; }
 .tabbar {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -264,3 +264,26 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .typed s { color: var(--no); }
 .tag.warn { background: var(--warn); color: #fff; }
 .feedback .ipa { display: inline; min-height: 0; }
+
+/* ---- 기록 · 주간 시험 ---- */
+.row.between { justify-content: space-between; gap: 10px; }
+.weekly h3 { margin: 0 0 2px; }
+.week-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0 12px; text-align: center; }
+.week-dots div { border: 1px solid var(--line); border-radius: 10px; padding: 4px 0; display: grid; font-size: 12px; color: var(--muted); }
+.week-dots div span { min-height: 18px; font-weight: 800; color: var(--ok); }
+.week-dots div.on { background: var(--ok-soft); border-color: var(--ok); }
+.week-dots div.today { outline: 2px solid var(--primary); outline-offset: -2px; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.stat-grid div { background: var(--bg); border-radius: 10px; padding: 8px 2px; display: grid; }
+.stat-grid b { font-size: 20px; }
+.stat-grid span { font-size: 11px; color: var(--muted); }
+table.weeks { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.weeks th, table.weeks td { padding: 6px 2px; text-align: center; border-bottom: 1px solid var(--line); }
+table.weeks th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.set-prog { margin: 8px 0; }
+.set-prog .row { justify-content: space-between; }
+.answers { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; text-align: left; }
+.answers li { display: flex; gap: 8px; padding: 8px; border-radius: 10px; background: var(--bg); }
+.answers li.no { background: var(--no-soft); }
+.choice.picked { border-color: var(--primary); background: var(--primary-soft); opacity: 1; }
+.account .link { margin-top: 6px; }

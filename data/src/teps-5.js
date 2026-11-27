@@ -15,7 +15,7 @@ addWords("teps", [
   "solicitous|adj.|염려하는, 세심한|He was solicitous of her health.|그는 그녀의 건강을 염려했다.|attentive, caring|indifferent",
   "somber|adj.|침울한, 어두운|The mood was somber.|분위기가 침울했다.|gloomy, serious|cheerful",
   "soporific|adj.|졸리게 하는|The lecture was soporific.|그 강의는 졸음이 쏟아졌다.|sleep-inducing, boring|stimulating",
-  "spurious|adj.|가짜의, 그럴듯한|The claim was spurious.|그 주장은 허위였다.|false, fake|genuine",
+  "spurious|adj.|가짜의, 거짓된|The claim was spurious.|그 주장은 허위였다.|false, fake|genuine",
   "squander|v.|낭비하다|He squandered his fortune.|그는 재산을 탕진했다.|waste, misuse|save",
   "staunch|adj.|확고한, 충실한|She is a staunch supporter of reform.|그녀는 개혁의 확고한 지지자이다.|loyal, steadfast|unreliable",
   "steadfast|adj.|변함없는|He remained steadfast in his beliefs.|그는 신념을 굽히지 않았다.|firm, unwavering|fickle",

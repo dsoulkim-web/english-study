@@ -5,7 +5,7 @@ addWords("middle", [
   "decision|n.|결정|It was a difficult decision.|그것은 어려운 결정이었다.|choice, conclusion|indecision",
   "decorate|v.|장식하다|We decorated the classroom for the party.|우리는 파티를 위해 교실을 장식했다.|adorn, ornament|",
   "decrease|v.|감소하다|The number of visitors decreased.|방문객 수가 감소했다.|reduce, decline|increase",
-  "defeat|v.|패배시키다|Our team defeated the champions.|우리 팀이 챔피언을 물리쳤다.|beat, conquer|lose",
+  "defeat|v.|패배시키다|Our team defeated the champions.|우리 팀이 챔피언을 물리쳤다.|beat, conquer|lose to",
   "degree|n.|(온도·각도의) 도, 정도, 학위|Water boils at 100 degrees.|물은 100도에서 끓는다.|level, extent|",
   "deliver|v.|배달하다|The mail is delivered every morning.|우편물은 매일 아침 배달된다.|bring, carry|",
   "demand|n.|요구, 수요|There is a high demand for masks.|마스크에 대한 수요가 높다.|request, need|supply",

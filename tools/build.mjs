@@ -130,9 +130,9 @@ fs.writeFileSync(
 const html = read("index.html");
 const body = html
   .slice(html.indexOf("<body>") + 6, html.indexOf("</body>"))
-  .replace(/<script[^>]*><\/script>\s*/g, "");
+  .replace(/<script[^>]*>[\s\S]*?<\/script>\s*/g, "");
 const css = read("css/style.css");
-const appJs = ["js/store.js", "js/pronounce.js", "js/app.js"].map(read).join("\n");
+const appJs = ["js/stats.js", "js/store.js", "js/pronounce.js", "js/app.js"].map(read).join("\n");
 const page =
   `<title>영단어 공부</title>
 <meta name="claude:viewport-fit-sides" content="cover">
