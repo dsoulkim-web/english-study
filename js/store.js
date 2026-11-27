@@ -191,51 +191,6 @@
     save();
   }
 
-  // 다른 기기(클라우드)에 저장된 기록과 합친다. 어느 쪽 학습도 잃지 않게 합집합·최댓값으로.
-  function merge(remote) {
-    if (!remote) return;
-    const a = state;
-    const b = Object.assign(defaults(), remote);
-    const out = Object.assign({}, b, a);
-    const newer = (a.updatedAt || 0) >= (b.updatedAt || 0) ? a : b;
-    out.setId = setById[newer.setId] ? newer.setId : a.setId;
-    out.daily = newer.daily;
-    out.xp = Math.max(a.xp || 0, b.xp || 0);
-    if ((b.lastDoneDate || "") > (a.lastDoneDate || "")) {
-      out.lastDoneDate = b.lastDoneDate;
-      out.streak = b.streak;
-    } else if (a.lastDoneDate === b.lastDoneDate) out.streak = Math.max(a.streak || 0, b.streak || 0);
-    out.learned = Object.assign({}, b.learned, a.learned);
-    out.starred = Object.assign({}, b.starred, a.starred);
-    out.wrong = Object.assign({}, b.wrong, newer.wrong);
-    out.best = {};
-    new Set(Object.keys(a.best).concat(Object.keys(b.best))).forEach((g) => {
-      const x = a.best[g], y = b.best[g];
-      out.best[g] = x == null ? y : y == null ? x : g === "match" ? Math.min(x, y) : Math.max(x, y);
-    });
-    const maxMap = (x, y) => {
-      const o = Object.assign({}, x);
-      Object.keys(y || {}).forEach((k) => (o[k] = Math.max(o[k] || 0, y[k])));
-      return o;
-    };
-    out.history = maxMap(a.history, b.history);
-    out.log = {};
-    new Set(Object.keys(a.log).concat(Object.keys(b.log))).forEach((d) => {
-      const x = a.log[d] || { answered: 0, correct: 0 }, y = b.log[d] || { answered: 0, correct: 0 };
-      out.log[d] = x.answered >= y.answered ? x : y;
-    });
-    const seen = new Set();
-    out.tests = a.tests.concat(b.tests).filter((t) => {
-      const id = t.week + "|" + t.date + "|" + t.score + "|" + t.total;
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    });
-    out.tests.sort((x, y) => (x.date < y.date ? -1 : 1));
-    state = out;
-    save();
-  }
-
   function reset() {
     state = defaults();
     save();
@@ -263,7 +218,6 @@
     toggleStar,
     setBest,
     addTest,
-    merge,
     onSave: (fn) => listeners.push(fn),
     reset,
   };

@@ -1,7 +1,7 @@
-# 웹앱 게시 · 로그인 · 주간 메일 설정
+# 웹앱 게시 · 주간 메일 설정
 
-앱 코드는 모두 준비되어 있습니다. 아래 세 가지는 계정 소유자만 할 수 있는 설정이라 직접 해 주셔야 합니다.
-모두 무료 플랜으로 충분합니다.
+로그인 없이 한 기기에서 공부하고, 기록은 그 기기(브라우저)에 저장됩니다.
+아래 두 가지만 설정하면 됩니다. 모두 무료입니다.
 
 ## 1. 웹앱으로 게시 (GitHub Pages, 약 2분)
 
@@ -10,32 +10,25 @@
 3. 1~2분 뒤 `https://dsoulkim-web.github.io/english-study/` 에서 열립니다.
 
 - 비공개 저장소는 GitHub 유료 플랜에서만 Pages를 켤 수 있습니다. 무료 계정이면 저장소를 공개(Settings → General → Change visibility)로 바꿔야 합니다. 코드에는 비밀 정보가 없습니다.
-- 휴대폰에서 주소를 연 뒤 "홈 화면에 추가"를 누르면 앱처럼 설치됩니다. 한 번 열면 인터넷이 없어도 열립니다.
+- 공부할 휴대폰에서 주소를 열고 "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있습니다. 기록은 그 기기의 브라우저에 저장되므로 같은 기기, 같은 브라우저로 계속 공부하세요.
 
-## 2. 로그인과 기록 저장 (Firebase, 약 10분)
+## 2. 주간 결과 메일 (EmailJS, 약 5분)
 
-1. https://console.firebase.google.com 에서 **프로젝트 추가** (Google 애널리틱스는 꺼도 됩니다)
-2. **빌드 → Authentication → 시작하기 → 로그인 방법 → Google** 사용 설정
-3. Authentication → **설정 → 승인된 도메인**에 `dsoulkim-web.github.io` 추가
-4. **빌드 → Firestore Database → 데이터베이스 만들기** (위치: asia-northeast3 서울, 프로덕션 모드)
-5. Firestore → **규칙** 탭에 저장소의 `firestore.rules` 내용을 붙여 넣고 게시
-6. **프로젝트 설정(톱니바퀴) → 일반 → 내 앱 → 웹(</>)** 으로 앱 등록 → 나오는 `firebaseConfig` 의 `apiKey`, `authDomain`, `projectId`, `appId` 를 `js/firebase-config.js` 에 넣습니다.
-   (이 값들은 공개되어도 되는 식별자입니다. 값을 알려 주시면 대신 넣어 드릴 수도 있습니다.)
+한 주(월~일)가 끝난 뒤 앱을 처음 열면, 지난주 공부한 날, 새로 배운 단어, 푼 문제, 정답률, 주간 시험 점수, 틀린 단어를 메일로 보냅니다.
+앱을 며칠 안 열었다면 다음에 열 때 밀린 주(최대 4주)를 보냅니다. 같은 주는 두 번 보내지 않습니다.
 
-이후 학생들은 앱의 **📊 기록** 탭에서 Google 계정으로 로그인합니다. 기록은 `users/{학생 ID}` 문서에 저장되고, 학생은 자기 기록만 읽고 쓸 수 있습니다.
+1. https://www.emailjs.com 에 가입합니다 (무료 플랜: 한 달 200통).
+2. **Email Services → Add New Service → Gmail** → 메일을 보낼 Google 계정을 연결 → 저장.
+   나오는 **Service ID** (예: `service_abc123`)를 적어 둡니다.
+3. **Email Templates → Create New Template**
+   - **To Email**: 보고서를 받을 주소
+   - **Subject**: `{{subject}}`
+   - **Content**: 편집기 오른쪽 위 **Edit Content → Code Editor**로 바꾼 뒤 내용을 모두 지우고 `{{{report_html}}}` 한 줄만 넣습니다 (중괄호 세 개).
+   - 저장한 뒤 **Template ID** (예: `template_xyz789`)를 적어 둡니다.
+4. **Account → General** 의 **Public Key** 를 적어 둡니다.
+5. 세 값을 `js/email-config.js` 에 넣습니다. (값을 알려 주시면 대신 넣어 드립니다. 세 값은 브라우저에서 쓰도록 만들어진 공개용 값입니다.)
+6. (선택) EmailJS **Account → Security → Allowed origins** 에 `https://dsoulkim-web.github.io` 를 넣으면 다른 사이트에서 이 키를 쓰지 못합니다.
 
-## 3. 주간 결과 메일 (GitHub Actions, 약 5분)
+설정 후 앱의 **📊 기록** 탭에서 학생 이름을 넣고 **이번 주 결과 지금 보내 보기**를 누르면 바로 시험 메일이 갑니다.
 
-매주 월요일 오전 9시(한국 시간)에 지난주(월~일) 학생별 학습량, 정답률, 주간 시험 점수, 틀린 단어를 메일로 보냅니다.
-
-GitHub 저장소 → **Settings → Secrets and variables → Actions → New repository secret** 에 네 개를 추가합니다.
-
-| 이름 | 값 |
-| --- | --- |
-| `FIREBASE_SERVICE_ACCOUNT` | Firebase 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성**으로 받은 JSON 파일 내용 전체 |
-| `GMAIL_USER` | 메일을 보낼 Gmail 주소 |
-| `GMAIL_APP_PASSWORD` | 그 Google 계정의 **앱 비밀번호** 16자리 (https://myaccount.google.com/apppasswords, 2단계 인증 필요) |
-| `REPORT_TO` | 보고서를 받을 주소 (쉼표로 여러 개 가능) |
-
-설정 후 **Actions → 주간 학습 보고 메일 → Run workflow** 를 누르면 바로 한 번 보내 볼 수 있습니다.
-비밀 값은 저장소 코드에 들어가지 않습니다.
+참고: claude.ai 아티팩트 화면에서는 보안 정책 때문에 메일이 나가지 않습니다. GitHub Pages 주소에서 쓰세요.

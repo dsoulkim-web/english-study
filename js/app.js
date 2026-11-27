@@ -264,13 +264,11 @@
 
   function weeklyCard() {
     const w = window.Stats.weekStats(S.state, window.Stats.weekOf(S.today()));
-    const C = window.Cloud;
-    const login = C && C.enabled && !C.user ? '<div class="muted tiny">로그인하면 기록이 계정에 저장돼요 · <button class="link" data-go="progress">로그인</button></div>' : "";
     return (
       '<section class="card weekly"><div class="row between"><div><h3>📝 이번 주 시험</h3>' +
       '<div class="muted tiny">' + w.label + " · 이번 주 " + w.learned + "단어 학습 · " +
       (w.best ? "최고 " + Math.round((w.best.score / w.best.total) * 100) + "점" : "아직 안 봤어요") + "</div></div>" +
-      '<button class="btn primary" data-go="progress">' + (w.best ? "기록 보기" : "시험 보기") + "</button></div>" + login + "</section>"
+      '<button class="btn primary" data-go="progress">' + (w.best ? "기록 보기" : "시험 보기") + "</button></div></section>"
     );
   }
 
@@ -964,7 +962,7 @@
           '<section class="card result"><h2>주간 시험 결과</h2>' +
           '<div class="score">' + score + "점</div>" +
           "<p>" + res.correct + " / " + res.total + " 정답 · " + window.Stats.weekLabel(week) + " 주 " + attempt + "번째 응시</p>" +
-          (window.Cloud && window.Cloud.user ? '<p class="muted tiny">결과가 계정에 저장되었어요.</p>' : "") +
+          (window.Report && window.Report.enabled ? '<p class="muted tiny">이번 주 결과는 다음 주에 앱을 열면 메일로 보내져요.</p>' : "") +
           '<div class="row gap wrap">' +
           (res.wrong.length ? '<button class="btn primary" id="t-retry">틀린 ' + res.wrong.length + "개 다시 풀기</button>" : "") +
           '<button class="btn" data-go="progress">📊 기록 보기</button></div>' +
@@ -984,19 +982,19 @@
     });
   }
 
-  function accountCard() {
-    const C = window.Cloud;
-    if (!C || !C.enabled)
-      return '<section class="card"><h3>👤 계정</h3><p class="muted tiny">로그인 기능이 아직 설정되지 않았어요. 지금은 이 기기에만 기록이 저장돼요.</p></section>';
-    if (!C.user)
-      return (
-        '<section class="card"><h3>👤 로그인</h3><p class="muted">로그인하면 기록이 계정에 저장되어 휴대폰과 컴퓨터에서 이어서 공부할 수 있고, 주간 결과가 선생님께 전달돼요.</p>' +
-        '<button class="btn primary big" id="login">Google 계정으로 로그인</button></section>'
-      );
+  function reportCard() {
+    const R = window.Report;
+    const st = S.state;
+    const sent = Object.keys(st.reportsSent || {}).sort();
+    const lastSent = sent.length ? window.Stats.weekLabel(sent[sent.length - 1]) + " 주 보고서를 보냈어요" : "아직 보낸 보고서가 없어요";
     return (
-      '<section class="card account"><h3>👤 ' + esc(C.user.displayName || "학생") + "</h3>" +
-      '<div class="muted tiny">' + esc(C.user.email || "") + " · " + esc(C.status || "동기화됨") + "</div>" +
-      '<button class="link" id="logout">로그아웃</button></section>'
+      '<section class="card report"><h3>✉️ 주간 보고 메일</h3>' +
+      '<label class="field">학생 이름 <input id="student-name" maxlength="20" placeholder="보고서에 쓸 이름" value="' + esc(st.studentName || "") + '"></label>' +
+      (R && R.enabled
+        ? '<p class="muted tiny">한 주(월~일)가 끝난 뒤 앱을 처음 열면 지난주 결과가 자동으로 메일로 가요. ' + esc(lastSent) + ".</p>" +
+          '<button class="btn wide" id="send-now">이번 주 결과 지금 보내 보기</button>'
+        : '<p class="muted tiny">메일 설정(EmailJS)이 아직 비어 있어요. 설정하면 매주 결과가 자동으로 메일로 가요.</p>') +
+      "</section>"
     );
   }
 
@@ -1012,7 +1010,7 @@
     const pctTxt = (s) => (s.best ? Math.round((s.best.score / s.best.total) * 100) + "점" : "-");
 
     render(
-      accountCard() +
+      reportCard() +
       '<section class="card"><h3>📅 이번 주 (' + w.label + ")</h3>" +
       '<div class="week-dots">' +
       days.map((d, k) => '<div class="' + (w.studyDays.includes(d) ? "on" : "") + (d === S.today() ? " today" : "") + '"><b>' + dayNames[k] + "</b><span>" + (w.studyDays.includes(d) ? "✓" : "") + "</span></div>").join("") +
@@ -1043,8 +1041,27 @@
       '<button class="btn wide" data-go="wrong">❗ 오답 노트 (' + S.wrongWords().length + "개)</button></section>"
     );
     $("#weekly-test").addEventListener("click", startWeeklyTest);
-    if ($("#login")) $("#login").addEventListener("click", () => window.Cloud.signIn().catch((e) => toast("로그인하지 못했어요: " + (e.code || e.message))));
-    if ($("#logout")) $("#logout").addEventListener("click", () => window.Cloud.signOut());
+    $("#student-name").addEventListener("change", (e) => {
+      S.state.studentName = e.target.value.trim();
+      S.save();
+      toast("이름을 저장했어요");
+    });
+    if ($("#send-now"))
+      $("#send-now").addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = "보내는 중…";
+        window.Report.send(window.Stats.weekOf(S.today()))
+          .then(() => {
+            toast("메일을 보냈어요");
+            btn.textContent = "보냈어요 ✓";
+          })
+          .catch((err) => {
+            toast("메일을 보내지 못했어요: " + err.message);
+            btn.disabled = false;
+            btn.textContent = "다시 보내 보기";
+          });
+      });
   }
 
   // ---------- 게임 ----------
@@ -1321,10 +1338,6 @@
     },
     true
   );
-  window.addEventListener("cloud-change", () => {
-    updateTopbar();
-    // 홈이나 기록 화면을 보고 있을 때만 다시 그린다 (퀴즈 도중에는 그대로)
-    if ($(".hero") || $("#weekly-test")) route();
-  });
+  window.addEventListener("report-sent", (e) => toast("지난주 결과를 메일로 보냈어요 (" + e.detail.map(window.Stats.weekLabel).join(", ") + ")"));
   route();
 })();

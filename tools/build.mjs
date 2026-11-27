@@ -132,7 +132,7 @@ const body = html
   .slice(html.indexOf("<body>") + 6, html.indexOf("</body>"))
   .replace(/<script[^>]*>[\s\S]*?<\/script>\s*/g, "");
 const css = read("css/style.css");
-const appJs = ["js/stats.js", "js/store.js", "js/pronounce.js", "js/app.js"].map(read).join("\n");
+const appJs = ["js/stats.js", "js/store.js", "js/pronounce.js", "js/report.js", "js/app.js"].map(read).join("\n");
 const page =
   `<title>영단어 공부</title>
 <meta name="claude:viewport-fit-sides" content="cover">

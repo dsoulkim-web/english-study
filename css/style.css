@@ -287,3 +287,5 @@ table.weeks th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .answers li.no { background: var(--no-soft); }
 .choice.picked { border-color: var(--primary); background: var(--primary-soft); opacity: 1; }
 .account .link { margin-top: 6px; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 6px 0 8px; }
+.field input { padding: 10px; font-size: 16px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
