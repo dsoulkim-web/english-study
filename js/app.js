@@ -199,15 +199,7 @@
     const dailyLabel = d.done ? "오늘의 퀴즈 한 번 더 풀기" : "오늘의 " + S.DAILY_COUNT + "단어 퀴즈 시작";
 
     render(
-      '<section class="card hero">' +
-      '<div class="hero-top"><div><div class="muted">오늘의 퀴즈 · ' + esc(set.name) + "</div><h1>새 단어 " + S.DAILY_COUNT + "개 도전</h1></div>" +
-      '<div class="ring" style="--p:' + (d.done ? 100 : 0) + '">' + (d.done ? "✓" : "0/" + S.DAILY_COUNT) + "</div></div>" +
-      '<p class="muted tiny">모르는 단어도 괜찮아요. 풀고 나면 정답과 예문이 바로 나오고, 틀린 단어는 다 맞힐 때까지 다시 나와요.</p>' +
-      '<button class="btn primary big" data-go="daily">' + dailyLabel + "</button>" +
-      '<button class="link" data-go="daily-cards">📇 카드로 먼저 훑어보기</button>' +
-      '<div class="xpbar"><div style="width:' + Math.round((lv.cur / lv.need) * 100) + '%"></div></div>' +
-      '<div class="muted tiny">Lv.' + lv.lv + " · 다음 레벨까지 " + (lv.need - lv.cur) + " XP · 연속 " + st.streak + "일째</div>" +
-      "</section>" +
+      heroCard(d, set, lv, st, dailyLabel) +
       weeklyCard() +
       '<section class="card"><h3>빠른 퀴즈 <small class="muted">10문제</small></h3><div class="preset-grid">' +
       PRESETS.slice(0, 4)
@@ -236,6 +228,7 @@
       "</section>"
     );
 
+    if ($("#h-test")) $("#h-test").addEventListener("click", startWeeklyTest);
     $$("[data-preset]").forEach((b) =>
       b.addEventListener("click", () => {
         const p = PRESETS.find((x) => x.id === b.dataset.preset);
@@ -262,13 +255,82 @@
     );
   }
 
-  function weeklyCard() {
-    const w = window.Stats.weekStats(S.state, window.Stats.weekOf(S.today()));
+  const DOW = ["월", "화", "수", "목", "금"];
+  const md = (d) => Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10));
+  const ATT = {
+    done: ["✓", "출석"],
+    part: ["△", "덜 함"],
+    "today-part": ["…", "하는 중"],
+    miss: ["✗", "빠짐"],
+    today: ["오늘", ""],
+    future: ["", ""],
+    before: ["–", ""],
+  };
+  function attRow(w, withSat) {
+    const days = window.Stats.weekDays(w.week);
     return (
-      '<section class="card weekly"><div class="row between"><div><h3>📝 이번 주 시험</h3>' +
-      '<div class="muted tiny">' + w.label + " · 이번 주 " + w.learned + "단어 학습 · " +
-      (w.best ? "최고 " + Math.round((w.best.score / w.best.total) * 100) + "점" : "아직 안 봤어요") + "</div></div>" +
-      '<button class="btn primary" data-go="progress">' + (w.best ? "기록 보기" : "시험 보기") + "</button></div></section>"
+      '<div class="week-dots">' +
+      w.attendance
+        .map((a, k) => '<div class="att-' + a.status + (a.date === S.today() ? " today" : "") + '" title="' + md(a.date) + " " + ATT[a.status][1] + '"><b>' + DOW[k] + "</b><span>" + ATT[a.status][0] + "</span><i>" + md(a.date) + "</i></div>")
+        .join("") +
+      (withSat
+        ? '<div class="sat' + (w.best ? " on" : "") + (days[5] === S.today() ? " today" : "") + '"><b>토</b><span>' + (w.best ? Math.round((w.best.score / w.best.total) * 100) + "점" : "시험") + "</span><i>" + md(days[5]) + "</i></div>"
+        : "") +
+      "</div>"
+    );
+  }
+  function missedTxt(w) {
+    if (!w.missed.length) return "";
+    return '<p class="missed">빠진 날: ' + w.missed.map((d) => DOW[w.attendance.findIndex((a) => a.date === d)] + "(" + md(d) + ")").join(", ") + "</p>";
+  }
+
+  function heroCard(d, set, lv, st, dailyLabel) {
+    const St = window.Stats;
+    const type = St.dayType(S.today());
+    const w = St.weekStats(st, St.weekOf(S.today()));
+    const xp =
+      '<div class="xpbar"><div style="width:' + Math.round((lv.cur / lv.need) * 100) + '%"></div></div>' +
+      '<div class="muted tiny">Lv.' + lv.lv + " · 다음 레벨까지 " + (lv.need - lv.cur) + " XP · 연속 " + st.streak + "일째 (월~금)</div>";
+    if (type === "review") {
+      const best = w.best ? Math.round((w.best.score / w.best.total) * 100) : null;
+      return (
+        '<section class="card hero review"><div class="muted">토요일 · ' + w.label + "</div><h1>주간 점검</h1>" +
+        attRow(w, false) + missedTxt(w) +
+        '<div class="stat-grid">' +
+        "<div><b>" + w.studyDone + "/5</b><span>출석</span></div>" +
+        "<div><b>" + w.learned + "</b><span>새 단어</span></div>" +
+        "<div><b>" + (w.accuracy == null ? "-" : w.accuracy + "%") + "</b><span>정답률</span></div>" +
+        "<div><b>" + (best == null ? "-" : best + "점") + "</b><span>주간 시험</span></div></div>" +
+        '<button class="btn primary big" id="h-test">' + (best == null ? "📝 주간 시험 보기 (" + TEST_COUNT + "문제)" : "📝 주간 시험 다시 보기") + "</button>" +
+        '<button class="link" data-go="progress">이번 주 결과 자세히 보기 ›</button>' + xp + "</section>"
+      );
+    }
+    if (type === "rest") {
+      return (
+        '<section class="card hero rest"><div class="muted">일요일</div><h1>오늘은 쉬는 날 😴</h1>' +
+        '<p class="muted">내일(월요일)부터 새 단어 ' + S.DAILY_COUNT + "개가 다시 시작돼요. 이번 주는 " + w.studyDone + "/5일 공부했고, 주간 시험은 " +
+        (w.best ? Math.round((w.best.score / w.best.total) * 100) + "점이었어요." : "보지 않았어요.") + "</p>" +
+        '<button class="btn big" data-go="progress">📊 이번 주 결과 보기</button>' + xp + "</section>"
+      );
+    }
+    return (
+      '<section class="card hero">' +
+      '<div class="hero-top"><div><div class="muted">오늘의 퀴즈 · ' + esc(set.name) + "</div><h1>새 단어 " + S.DAILY_COUNT + "개 도전</h1></div>" +
+      '<div class="ring" style="--p:' + (d.done ? 100 : 0) + '">' + (d.done ? "✓" : "0/" + S.DAILY_COUNT) + "</div></div>" +
+      '<p class="muted tiny">모르는 단어도 괜찮아요. 풀고 나면 정답과 예문이 바로 나오고, 틀린 단어는 다 맞힐 때까지 다시 나와요.</p>' +
+      '<button class="btn primary big" data-go="daily">' + dailyLabel + "</button>" +
+      '<button class="link" data-go="daily-cards">📇 카드로 먼저 훑어보기</button>' + xp + "</section>"
+    );
+  }
+
+  function weeklyCard() {
+    const St = window.Stats;
+    if (St.dayType(S.today()) !== "study") return "";
+    const w = St.weekStats(S.state, St.weekOf(S.today()));
+    return (
+      '<section class="card weekly"><h3>📅 이번 주 출석 ' + w.studyDone + "/5일</h3>" +
+      attRow(w, true) + missedTxt(w) +
+      '<div class="muted tiny">오늘의 20단어를 끝내면 출석으로 기록돼요. 토요일에 주간 시험을 봐요.</div></section>'
     );
   }
 
@@ -288,11 +350,16 @@
   }
   function viewDaily() {
     const d = S.getDaily();
+    if (d.weekend) {
+      toast("새 단어는 월~금에 나와요");
+      return viewHome();
+    }
     d.started = true;
     S.save();
     dailyQuiz(dailyWords());
   }
   function viewDailyCards() {
+    if (S.getDaily().weekend) return viewHome();
     const words = dailyWords();
     runFlashcards(words, { title: "오늘의 단어 미리 보기", onDone: () => dailyQuiz(words) });
   }
@@ -962,7 +1029,6 @@
           '<section class="card result"><h2>주간 시험 결과</h2>' +
           '<div class="score">' + score + "점</div>" +
           "<p>" + res.correct + " / " + res.total + " 정답 · " + window.Stats.weekLabel(week) + " 주 " + attempt + "번째 응시</p>" +
-          (window.Report && window.Report.enabled ? '<p class="muted tiny">이번 주 결과는 다음 주에 앱을 열면 메일로 보내져요.</p>' : "") +
           '<div class="row gap wrap">' +
           (res.wrong.length ? '<button class="btn primary" id="t-retry">틀린 ' + res.wrong.length + "개 다시 풀기</button>" : "") +
           '<button class="btn" data-go="progress">📊 기록 보기</button></div>' +
@@ -982,19 +1048,30 @@
     });
   }
 
-  function reportCard() {
-    const R = window.Report;
-    const st = S.state;
-    const sent = Object.keys(st.reportsSent || {}).sort();
-    const lastSent = sent.length ? window.Stats.weekLabel(sent[sent.length - 1]) + " 주 보고서를 보냈어요" : "아직 보낸 보고서가 없어요";
+  // 출석부: 최근 8주, 월~금 + 토 시험
+  function attendanceBook(weeks) {
+    const shown = weeks;
+    let done = 0;
+    let due = 0;
+    shown.forEach((w) =>
+      w.attendance.forEach((a) => {
+        if (a.status === "done") done++;
+        if (["done", "part", "miss"].includes(a.status)) due++;
+      })
+    );
     return (
-      '<section class="card report"><h3>✉️ 주간 보고 메일</h3>' +
-      '<label class="field">학생 이름 <input id="student-name" maxlength="20" placeholder="보고서에 쓸 이름" value="' + esc(st.studentName || "") + '"></label>' +
-      (R && R.enabled
-        ? '<p class="muted tiny">한 주(월~일)가 끝난 뒤 앱을 처음 열면 지난주 결과가 자동으로 메일로 가요. ' + esc(lastSent) + ".</p>" +
-          '<button class="btn wide" id="send-now">이번 주 결과 지금 보내 보기</button>'
-        : '<p class="muted tiny">메일 설정(EmailJS)이 아직 비어 있어요. 설정하면 매주 결과가 자동으로 메일로 가요.</p>') +
-      "</section>"
+      '<section class="card"><h3>📆 출석부</h3>' +
+      '<p class="muted tiny">기기 날짜로 매일 기록해요. 지난 학습일 ' + due + "일 중 " + done + "일 출석" + (due ? " (" + Math.round((done / due) * 100) + "%)" : "") + "</p>" +
+      '<table class="att"><thead><tr><th>주</th>' + DOW.map((n) => "<th>" + n + "</th>").join("") + "<th>토 시험</th></tr></thead><tbody>" +
+      shown
+        .map(
+          (w) =>
+            "<tr><td>" + w.label + "</td>" +
+            w.attendance.map((a) => '<td class="att-' + a.status + '">' + (a.status === "today" ? "·" : ATT[a.status][0]) + "</td>").join("") +
+            "<td>" + (w.best ? Math.round((w.best.score / w.best.total) * 100) + "점" : "-") + "</td></tr>"
+        )
+        .join("") +
+      "</tbody></table></section>"
     );
   }
 
@@ -1003,31 +1080,39 @@
     const St = window.Stats;
     const week = thisWeek();
     const w = St.weekStats(st, week);
-    const days = St.weekDays(week);
-    const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
     const weeks = [];
-    for (let k = 0; k < 8; k++) weeks.push(St.weekStats(st, St.shiftWeek(week, -k)));
+    for (let k = 0; k < 8; k++) {
+      const ws = St.weekStats(st, St.shiftWeek(week, -k));
+      if (k === 0 || ws.attendance.some((x) => x.status !== "before") || ws.tests.length) weeks.push(ws);
+    }
     const pctTxt = (s) => (s.best ? Math.round((s.best.score / s.best.total) * 100) + "점" : "-");
 
+    const type = St.dayType(S.today());
+    const testDone = !!w.best;
+    let testBody;
+    if (type === "review")
+      testBody =
+        '<p class="muted">이번 주에 배운 단어와 오답 노트에서 ' + TEST_COUNT + "문제가 나와요. 객관식과 주관식이 섞여 있고, 다 풀 때까지 정답은 보여 주지 않아요.</p>" +
+        (w.tests.length ? '<p class="tiny">오늘 응시 ' + w.tests.length + "번 · 최고 " + pctTxt(w) + "</p>" : "") +
+        '<button class="btn primary big" id="weekly-test">' + (w.tests.length ? "다시 응시하기" : "시험 시작") + "</button>";
+    else if (type === "rest")
+      testBody = '<p class="muted">' + (testDone ? "어제 본 주간 시험: <b>" + pctTxt(w) + "</b>" : "이번 주 시험은 어제(토요일)였어요.") + " 다음 시험은 토요일에 열려요.</p>";
+    else testBody = '<p class="muted">월~금 공부한 단어로 <b>토요일</b>에 ' + TEST_COUNT + "문제 시험을 봐요. 토요일에 이 자리에서 시작할 수 있어요.</p>";
     render(
-      reportCard() +
-      '<section class="card"><h3>📅 이번 주 (' + w.label + ")</h3>" +
-      '<div class="week-dots">' +
-      days.map((d, k) => '<div class="' + (w.studyDays.includes(d) ? "on" : "") + (d === S.today() ? " today" : "") + '"><b>' + dayNames[k] + "</b><span>" + (w.studyDays.includes(d) ? "✓" : "") + "</span></div>").join("") +
-      "</div>" +
+      '<section class="card"><h3>📅 이번 주 (' + w.label + ") · 출석 " + w.studyDone + "/5일</h3>" +
+      attRow(w, true) + missedTxt(w) +
+      '<div class="legend tiny"><span class="att-done">✓ 출석(20단어 완료)</span><span class="att-part">△ 덜 함</span><span class="att-miss">✗ 빠짐</span></div>' +
       '<div class="stat-grid">' +
       '<div><b>' + w.learned + "</b><span>새로 배운 단어</span></div>" +
       '<div><b>' + w.answered + "</b><span>푼 문제</span></div>" +
       '<div><b>' + (w.accuracy == null ? "-" : w.accuracy + "%") + "</b><span>정답률</span></div>" +
       '<div><b>' + pctTxt(w) + "</b><span>주간 시험</span></div>" +
       "</div></section>" +
-      '<section class="card test-card"><h3>📝 주간 시험</h3>' +
-      '<p class="muted">이번 주에 배운 단어와 오답 노트에서 ' + TEST_COUNT + "문제가 나와요. 객관식과 주관식이 섞여 있고, 다 풀 때까지 정답은 보여 주지 않아요.</p>" +
-      (w.tests.length ? '<p class="tiny">이번 주 응시 ' + w.tests.length + "번 · 최고 " + pctTxt(w) + "</p>" : "") +
-      '<button class="btn primary big" id="weekly-test">' + (w.tests.length ? "다시 응시하기" : "시험 시작") + "</button></section>" +
-      '<section class="card"><h3>📈 주간 기록</h3><table class="weeks"><thead><tr><th>주</th><th>배운 단어</th><th>문제</th><th>정답률</th><th>시험</th></tr></thead><tbody>' +
+      '<section class="card test-card" id="test-card"><h3>📝 주간 시험 (토요일)</h3>' + testBody + "</section>" +
+      attendanceBook(weeks) +
+      '<section class="card"><h3>📈 주간 기록</h3><table class="weeks"><thead><tr><th>주</th><th>출석</th><th>새 단어</th><th>정답률</th><th>시험</th></tr></thead><tbody>' +
       weeks
-        .map((s) => "<tr><td>" + s.label + "</td><td>" + s.learned + "</td><td>" + s.answered + "</td><td>" + (s.accuracy == null ? "-" : s.accuracy + "%") + "</td><td>" + pctTxt(s) + "</td></tr>")
+        .map((s) => "<tr><td>" + s.label + "</td><td>" + s.studyDone + "/5</td><td>" + s.learned + "</td><td>" + (s.accuracy == null ? "-" : s.accuracy + "%") + "</td><td>" + pctTxt(s) + "</td></tr>")
         .join("") +
       "</tbody></table></section>" +
       '<section class="card"><h3>📚 단어장별 진도</h3>' +
@@ -1040,28 +1125,7 @@
         .join("") +
       '<button class="btn wide" data-go="wrong">❗ 오답 노트 (' + S.wrongWords().length + "개)</button></section>"
     );
-    $("#weekly-test").addEventListener("click", startWeeklyTest);
-    $("#student-name").addEventListener("change", (e) => {
-      S.state.studentName = e.target.value.trim();
-      S.save();
-      toast("이름을 저장했어요");
-    });
-    if ($("#send-now"))
-      $("#send-now").addEventListener("click", (e) => {
-        const btn = e.currentTarget;
-        btn.disabled = true;
-        btn.textContent = "보내는 중…";
-        window.Report.send(window.Stats.weekOf(S.today()))
-          .then(() => {
-            toast("메일을 보냈어요");
-            btn.textContent = "보냈어요 ✓";
-          })
-          .catch((err) => {
-            toast("메일을 보내지 못했어요: " + err.message);
-            btn.disabled = false;
-            btn.textContent = "다시 보내 보기";
-          });
-      });
+    if ($("#weekly-test")) $("#weekly-test").addEventListener("click", startWeeklyTest);
   }
 
   // ---------- 게임 ----------
@@ -1338,6 +1402,5 @@
     },
     true
   );
-  window.addEventListener("report-sent", (e) => toast("지난주 결과를 메일로 보냈어요 (" + e.detail.map(window.Stats.weekLabel).join(", ") + ")"));
   route();
 })();

@@ -1,6 +1,6 @@
 /* 오프라인에서도 열리도록 앱 파일을 저장해 둔다. 온라인이면 항상 새 파일을 먼저 받는다. */
-const CACHE = "vocab-v3";
-const FILES = ["./", "index.html", "css/style.css", "data/words.js", "js/stats.js", "js/store.js", "js/pronounce.js", "js/app.js", "js/email-config.js", "js/report.js", "manifest.webmanifest", "icons/icon-192.png"];
+const CACHE = "vocab-v4";
+const FILES = ["./", "index.html", "css/style.css", "data/words.js", "js/stats.js", "js/store.js", "js/pronounce.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

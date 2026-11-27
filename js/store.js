@@ -26,11 +26,6 @@
     const p = (n) => String(n).padStart(2, "0");
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
-  function yesterday() {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return today(d);
-  }
 
   // ---- 상태 ----
   const defaults = () => ({
@@ -45,6 +40,7 @@
     best: {}, // 게임 최고 기록
     history: {}, // date -> 학습 단어 수
     log: {}, // date -> { answered, correct }
+    startDate: null, // 앱을 처음 쓴 날 (이전 날은 결석으로 치지 않음)
     tests: [], // 주간 시험 기록 { week, date, setId, score, total, wrong:[key] }
     updatedAt: 0,
   });
@@ -56,6 +52,16 @@
     state = defaults();
   }
   if (!setById[state.setId]) state.setId = "middle";
+  delete state.studentName;
+  delete state.reportsSent;
+  delete state.firstUse;
+  if (!state.startDate) {
+    const seen = Object.keys(state.history).concat(Object.keys(state.log)).sort();
+    state.startDate = seen[0] || today();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
 
   const listeners = [];
   function save() {
@@ -85,6 +91,8 @@
 
   // ---- 오늘의 20단어 ----
   function getDaily() {
+    // 주말(토·일)에는 새 단어를 주지 않는다
+    if (window.Stats.dayType(today()) !== "study") return { date: today(), setId: state.setId, keys: [], done: true, weekend: true };
     const d = state.daily;
     if (d && d.date === today() && d.setId === state.setId) return d;
     const set = setById[state.setId];
@@ -102,14 +110,15 @@
 
   function completeDaily() {
     const d = getDaily();
-    if (d.done) return;
+    if (d.done || d.weekend) return;
     d.done = true;
     d.step = "done";
     d.keys.forEach((k) => {
       if (!state.learned[k]) state.learned[k] = { date: today(), correct: 0, wrong: 0 };
     });
     if (state.lastDoneDate !== today()) {
-      state.streak = state.lastDoneDate === yesterday() ? state.streak + 1 : 1;
+      // 연속 학습일은 월~금만 센다 (금요일 다음은 월요일)
+      state.streak = state.lastDoneDate === window.Stats.prevStudyDay(today()) ? state.streak + 1 : 1;
       state.lastDoneDate = today();
     }
     state.history[today()] = (state.history[today()] || 0) + d.keys.length;
