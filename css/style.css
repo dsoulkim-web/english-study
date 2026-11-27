@@ -16,7 +16,7 @@
   --radius: 16px;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #12151c;
     --card: #1b2029;
     --text: #e8ebf2;
@@ -30,7 +30,24 @@
     --no-soft: #3a1d20;
     --mark: #5a4a12;
     --shadow: none;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+    --bg: #12151c;
+    --card: #1b2029;
+    --text: #e8ebf2;
+    --muted: #9aa3b5;
+    --line: #2b3240;
+    --primary: #7b93ff;
+    --primary-soft: #252d4a;
+    --ok: #3ccf8e;
+    --ok-soft: #173327;
+    --no: #ff6b70;
+    --no-soft: #3a1d20;
+    --mark: #5a4a12;
+    --shadow: none;
+    color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -41,7 +58,7 @@ body {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
   line-height: 1.5;
-  padding-bottom: 76px;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.55; }
@@ -57,9 +74,11 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2
 
 /* 상단바 / 탭바 */
 .topbar {
-  position: sticky; top: 0; z-index: 5;
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
   display: flex; justify-content: space-between; align-items: center;
-  padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--card); border-bottom: 1px solid var(--line);
 }
 .brand { background: none; border: 0; font-weight: 800; font-size: 17px; padding: 0; }
 .topbar-stats { display: flex; gap: 6px; }
@@ -74,7 +93,9 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2
 .tabbar button span { font-size: 20px; line-height: 1.2; }
 .tabbar button.on { color: var(--primary); font-weight: 700; }
 
-.view { max-width: 640px; margin: 0 auto; padding: 14px 16px; }
+.view { max-width: 640px; margin: 0 auto; padding-block: 14px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--card); }
+.boot { text-align: center; padding: 60px 16px; color: var(--muted); }
 .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); }
 
 /* 버튼 */
@@ -215,5 +236,31 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2
   .modal { align-items: center; }
   .modal-card { border-radius: 20px; }
 }
-.toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 14px; z-index: 20; }
+.toast { position: fixed; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 14px; z-index: 20; }
 .toast[hidden] { display: none; }
+
+/* ---- 퀴즈 중심 개편 ---- */
+.hero .link { display: block; margin: 8px auto 0; }
+.card > .link { display: block; margin-top: 10px; }
+.btn.wide { width: 100%; margin-top: 10px; }
+.row.center { justify-content: center; flex-wrap: wrap; }
+.preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.preset { display: grid; gap: 2px; text-align: left; border: 2px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 10px 12px; }
+.preset b { font-size: 16px; }
+.preset span { font-size: 12px; color: var(--muted); }
+.preset.on, .preset:hover { border-color: var(--primary); }
+.card h4 { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.q-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+.qtag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.qtag.obj { background: var(--primary); border-color: var(--primary); color: #fff; }
+.qtag.sub { background: var(--warn); border-color: var(--warn); color: #fff; }
+.qtag.plain { background: transparent; }
+.qtag.combo { background: var(--no-soft); color: var(--no); border-color: transparent; }
+.ipa-q { font-size: 30px; font-weight: 700; color: var(--primary); margin: 18px 0 6px; font-family: "Lucida Sans Unicode", "Arial Unicode MS", "Segoe UI", sans-serif; }
+.q-ask { font-size: 18px; margin-top: 10px; }
+.q-ask b { color: var(--primary); }
+.hint { margin-top: 8px; font-weight: 700; letter-spacing: 1px; color: var(--warn); }
+.spell-form input.good { border-color: var(--ok); }
+.typed s { color: var(--no); }
+.tag.warn { background: var(--warn); color: #fff; }
+.feedback .ipa { display: inline; min-height: 0; }

@@ -121,5 +121,9 @@
     tts(text, accent || "us", 0.85);
   }
 
-  window.Pronounce = { lookup, speakWord, speakSentence, hasTTS: "speechSynthesis" in window };
+  function speakSlow(word) {
+    tts(word, "us", 0.5);
+  }
+
+  window.Pronounce = { lookup, speakWord, speakSentence, speakSlow, hasTTS: "speechSynthesis" in window };
 })();

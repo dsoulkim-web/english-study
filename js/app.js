@@ -123,7 +123,7 @@
       '<div class="detail">' +
       '<div class="detail-head">' +
       '<div><h2 class="word">' + esc(w.word) + ' <small class="pos">' + esc(w.pos) + "</small></h2>" +
-      '<div class="ipa" data-ipa="' + esc(w.word) + '">발음기호 불러오는 중…</div></div>' +
+      '<div class="ipa" data-ipa="' + esc(w.word) + '"></div></div>' +
       '<button class="star ' + (starred ? "on" : "") + '" data-star="' + esc(k) + '" title="즐겨찾기">' + (starred ? "★" : "☆") + "</button>" +
       "</div>" +
       sayButtons(w.word) +
@@ -143,17 +143,17 @@
   function fillDict(root) {
     $$("[data-ipa]", root).forEach((el) => {
       const word = el.dataset.ipa;
+      // 앱에 내장된 발음기호(CMU 발음 사전에서 변환)를 먼저 쓴다
+      const local = (window.WORD_IPA || {})[word.toLowerCase()];
+      if (local) {
+        el.textContent = "/" + local + "/";
+        return;
+      }
+      el.textContent = "";
       P.lookup(word).then((info) => {
-        if (!el.isConnected) return;
-        if (info.offline) {
-          el.textContent = "발음기호를 불러오지 못했어요 (오프라인)";
-          return;
-        }
-        const parts = [];
-        if (info.ipaUS) parts.push("미 " + info.ipaUS);
-        if (info.ipaUK) parts.push("영 " + info.ipaUK);
-        if (!parts.length && info.ipa) parts.push(info.ipa);
-        el.textContent = parts.length ? parts.join("   ") : "발음기호 정보 없음";
+        if (!el.isConnected || info.offline) return;
+        const ipa = info.ipaUS || info.ipa || info.ipaUK;
+        if (ipa) el.textContent = ipa;
       });
     });
     $$("[data-dict]", root).forEach((el) => {
@@ -188,16 +188,25 @@
     const wrongN = S.wrongWords().length;
     const lv = S.level();
     const pct = Math.round((learned / set.words.length) * 100);
-    const dailyLabel = d.done ? "오늘 학습 완료! 한 번 더 복습하기" : d.step === "quiz" ? "확인 퀴즈 이어서 하기" : "오늘의 " + S.DAILY_COUNT + "단어 시작";
+    const dailyLabel = d.done ? "오늘의 퀴즈 한 번 더 풀기" : "오늘의 " + S.DAILY_COUNT + "단어 퀴즈 시작";
 
     render(
       '<section class="card hero">' +
-      '<div class="hero-top"><div><div class="muted">오늘의 목표</div><h1>하루 ' + S.DAILY_COUNT + "단어</h1></div>" +
+      '<div class="hero-top"><div><div class="muted">오늘의 퀴즈 · ' + esc(set.name) + "</div><h1>새 단어 " + S.DAILY_COUNT + "개 도전</h1></div>" +
       '<div class="ring" style="--p:' + (d.done ? 100 : 0) + '">' + (d.done ? "✓" : "0/" + S.DAILY_COUNT) + "</div></div>" +
+      '<p class="muted tiny">모르는 단어도 괜찮아요. 풀고 나면 정답과 예문이 바로 나오고, 틀린 단어는 다 맞힐 때까지 다시 나와요.</p>' +
       '<button class="btn primary big" data-go="daily">' + dailyLabel + "</button>" +
+      '<button class="link" data-go="daily-cards">📇 카드로 먼저 훑어보기</button>' +
       '<div class="xpbar"><div style="width:' + Math.round((lv.cur / lv.need) * 100) + '%"></div></div>' +
       '<div class="muted tiny">Lv.' + lv.lv + " · 다음 레벨까지 " + (lv.need - lv.cur) + " XP · 연속 " + st.streak + "일째</div>" +
       "</section>" +
+      '<section class="card"><h3>빠른 퀴즈 <small class="muted">10문제</small></h3><div class="preset-grid">' +
+      PRESETS.slice(0, 4)
+        .map((p) => '<button class="preset" data-preset="' + p.id + '"><b>' + p.name + "</b><span>" + esc(p.desc) + "</span></button>")
+        .join("") +
+      "</div>" +
+      (wrongN ? '<button class="btn warn wide" id="h-wrong">❗ 오답 ' + wrongN + "개 다시 풀기</button>" : "") +
+      '<button class="link" data-go="quiz">문제 유형·범위 직접 고르기 ›</button></section>' +
       '<section class="card"><h3>단어장 고르기</h3><div class="set-grid">' +
       S.sets
         .map((s) => {
@@ -213,18 +222,30 @@
       '<div class="progress"><div style="width:' + pct + '%"></div></div>' +
       '<div class="muted tiny">' + esc(set.name) + " 진도 " + learned + " / " + set.words.length + " (" + pct + "%)</div></section>" +
       '<section class="grid2">' +
-      '<button class="card tile" data-go="wrong"><span class="big-emoji">❗</span><b>오답 노트</b><span class="muted">' + wrongN + "개 다시 공부하기</span></button>" +
       '<button class="card tile" data-go="games"><span class="big-emoji">🎮</span><b>게임</b><span class="muted">짝 맞추기 · 스피드 · 퍼즐</span></button>' +
-      '<button class="card tile" data-go="quiz"><span class="big-emoji">📝</span><b>퀴즈</b><span class="muted">뜻 · 듣기 · 철자 · 빈칸</span></button>' +
       '<button class="card tile" data-go="words"><span class="big-emoji">📚</span><b>단어장</b><span class="muted">발음·예문·유의어 보기</span></button>' +
       "</section>"
     );
+
+    $$("[data-preset]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const p = PRESETS.find((x) => x.id === b.dataset.preset);
+        const lw = S.learnedWords(S.state.setId);
+        const pool = lw.length >= 10 ? lw : S.setById[S.state.setId].words;
+        startQuiz(p.name.replace(/^\S+\s/, "") + " 퀴즈", sample(pool, 10), p.modes);
+      })
+    );
+    if ($("#h-wrong")) $("#h-wrong").addEventListener("click", () => startQuiz("오답 재학습", sample(S.wrongWords(), 20), ALL_MODES));
 
     $$(".set-btn").forEach((b) =>
       b.addEventListener("click", () => {
         if (S.state.setId === b.dataset.set) return;
         const d = S.state.daily;
-        if (d && d.date === S.today() && !d.done && d.step === "quiz" && !confirm("오늘 진행 중인 학습이 있어요. 단어장을 바꾸면 오늘 단어가 새로 정해져요. 바꿀까요?")) return;
+        if (d && d.date === S.today() && !d.done && d.started && !b.classList.contains("confirm")) {
+          b.classList.add("confirm");
+          toast("오늘 풀던 단어가 바뀌어요. 바꾸려면 한 번 더 누르세요");
+          return;
+        }
         S.state.setId = b.dataset.set;
         S.save();
         viewHome();
@@ -232,44 +253,54 @@
     );
   }
 
-  // ---------- 오늘의 학습 ----------
+  function startQuiz(title, words, modes) {
+    runQuiz({
+      title,
+      words,
+      modes,
+      onDone: (res) => resultScreen(res, { title: title + " 결과", retry: res.wrong.length ? () => retryLoop(res.wrong) : null }),
+    });
+  }
+
+  // ---------- 오늘의 학습 (퀴즈 중심, 카드는 선택) ----------
+  function dailyWords() {
+    const d = S.getDaily();
+    return d.keys.map((k) => S.wordByKey[k]).filter(Boolean);
+  }
   function viewDaily() {
     const d = S.getDaily();
-    const words = d.keys.map((k) => S.wordByKey[k]).filter(Boolean);
-    if (d.step === "quiz") return dailyQuiz(words);
-    runFlashcards(words, {
-      title: "오늘의 단어 · " + S.setById[d.setId].name,
-      onDone: () => {
-        d.step = "quiz";
-        S.save();
-        dailyQuiz(words);
-      },
-    });
+    d.started = true;
+    S.save();
+    dailyQuiz(dailyWords());
+  }
+  function viewDailyCards() {
+    const words = dailyWords();
+    runFlashcards(words, { title: "오늘의 단어 미리 보기", onDone: () => dailyQuiz(words) });
   }
 
   function dailyQuiz(words) {
     const d = S.getDaily();
     runQuiz({
-      title: "확인 퀴즈",
+      title: "오늘의 퀴즈",
       words,
-      modes: ["en2ko", "ko2en", "blank", "listen"],
+      modes: ["en2ko", "ko2en", "syn", "ant", "blank", "spellpick", "listen", "listen2en", "ipa"],
       onDone: (res) => {
         S.completeDaily();
         resultScreen(res, {
-          title: d.done ? "오늘의 학습 완료!" : "확인 퀴즈 끝!",
-          extra: "오늘 " + words.length + "단어를 공부했어요. +50 XP",
+          title: d.done ? "오늘의 퀴즈 완료!" : "퀴즈 끝!",
+          extra: "오늘 " + words.length + "단어를 공부했어요. +50 XP" + (res.wrong.length ? " · 틀린 단어는 철자까지 써 보며 다시 풀어요" : ""),
           retry: res.wrong.length ? () => retryLoop(res.wrong) : null,
         });
       },
     });
   }
 
-  // 틀린 단어는 다 맞힐 때까지 바로 다시
+  // 틀린 단어는 다 맞힐 때까지 바로 다시 (이번엔 직접 써 보기 포함)
   function retryLoop(words) {
     runQuiz({
       title: "틀린 단어 다시 풀기",
       words,
-      modes: ["en2ko", "ko2en", "spell"],
+      modes: ["ko2en", "spell", "dictation", "blanktype", "syn"],
       onDone: (res) =>
         resultScreen(res, {
           title: res.wrong.length ? "조금만 더!" : "모두 맞혔어요!",
@@ -330,7 +361,50 @@
   }
 
   // ---------- 퀴즈 엔진 ----------
-  const MODE_NAMES = { en2ko: "영어 → 뜻", ko2en: "뜻 → 영어", listen: "듣고 고르기", spell: "철자 쓰기", blank: "예문 빈칸" };
+  // type: obj(객관식) | sub(주관식), skill: 뜻 | 철자 | 발음
+  const MODES = {
+    en2ko: { name: "영어 → 뜻", type: "obj", skill: "뜻" },
+    ko2en: { name: "뜻 → 영어", type: "obj", skill: "뜻" },
+    syn: { name: "동의어 고르기", type: "obj", skill: "뜻" },
+    ant: { name: "반의어 고르기", type: "obj", skill: "뜻" },
+    blank: { name: "예문 빈칸 고르기", type: "obj", skill: "뜻" },
+    spellpick: { name: "바른 철자 고르기", type: "obj", skill: "철자" },
+    listen: { name: "듣고 뜻 고르기", type: "obj", skill: "발음" },
+    listen2en: { name: "듣고 단어 고르기", type: "obj", skill: "발음" },
+    ipa: { name: "발음기호 → 단어", type: "obj", skill: "발음" },
+    spell: { name: "뜻 보고 쓰기", type: "sub", skill: "철자" },
+    blanktype: { name: "예문 빈칸 쓰기", type: "sub", skill: "철자" },
+    dictation: { name: "듣고 받아쓰기", type: "sub", skill: "발음" },
+  };
+  const MODE_NAMES = Object.fromEntries(Object.keys(MODES).map((m) => [m, MODES[m].name]));
+  const ALL_MODES = Object.keys(MODES);
+  const PRESETS = [
+    { id: "mix", name: "🎯 종합", desc: "모든 유형을 섞어서", modes: ALL_MODES },
+    { id: "mean", name: "💡 뜻", desc: "뜻 · 동의어 · 반의어 · 빈칸", modes: ["en2ko", "ko2en", "syn", "ant", "blank"] },
+    { id: "spell", name: "✍️ 철자", desc: "철자 고르기 · 쓰기 · 빈칸 쓰기", modes: ["spellpick", "spell", "blanktype"] },
+    { id: "sound", name: "🔊 발음", desc: "듣기 · 발음기호 · 받아쓰기", modes: ["listen", "listen2en", "ipa", "dictation"] },
+    { id: "obj", name: "🔢 객관식만", desc: "보기 4개 중 고르기", modes: ALL_MODES.filter((m) => MODES[m].type === "obj") },
+    { id: "sub", name: "⌨️ 주관식만", desc: "직접 입력하기", modes: ALL_MODES.filter((m) => MODES[m].type === "sub") },
+  ];
+
+  const ipaOf = (w) => (window.WORD_IPA || {})[w.word.toLowerCase()];
+  const norm = (s) =>
+    String(s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  const simpleWord = (w) => /^[a-z]+$/i.test(w.word);
+
+  function levenshtein(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++)
+      for (let j = 1; j <= b.length; j++)
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
 
   function distractors(w, n, field) {
     const set = S.setById[w.setId].words;
@@ -340,90 +414,227 @@
     return pool.concat(sample(other, n - pool.length));
   }
 
+  // 철자가 비슷한 단어 (듣기·발음기호 문제를 헷갈리게)
+  let ALL_WORDS = null;
+  function lookalikes(w, n) {
+    if (!ALL_WORDS) ALL_WORDS = S.sets.reduce((a, s) => a.concat(s.words), []);
+    const t = w.word.toLowerCase();
+    const scored = [];
+    ALL_WORDS.forEach((x) => {
+      const s = x.word.toLowerCase();
+      if (s === t) return;
+      let p = 0;
+      while (p < s.length && p < t.length && s[p] === t[p]) p++;
+      const score = p * 3 - Math.abs(s.length - t.length) + (s.slice(-2) === t.slice(-2) ? 2 : 0);
+      scored.push({ x, score });
+    });
+    scored.sort((a, b) => b.score - a.score);
+    const seen = new Set([t]);
+    const out = [];
+    sample(scored.slice(0, 12), 12).forEach(({ x }) => {
+      const k = x.word.toLowerCase();
+      if (out.length < n && !seen.has(k)) {
+        seen.add(k);
+        out.push(x);
+      }
+    });
+    return out;
+  }
+
+  // 그럴듯한 오답 철자 만들기
+  const SPELL_RULES = [
+    [/ie/, "ei"], [/ei/, "ie"], [/ible/, "able"], [/able/, "ible"], [/ance/, "ence"], [/ence/, "ance"],
+    [/ant\b/, "ent"], [/ent\b/, "ant"], [/([bcdfglmnprst])\1/, "$1"], [/([aeiou])([bcdfglmnprst])([aeiou])/, "$1$2$2$3"],
+    [/c(?=[ei])/, "s"], [/s(?=[ei])/, "c"], [/ph/, "f"], [/y/, "i"], [/i(?=[a-z])/, "y"], [/ous\b/, "eous"],
+    [/tion\b/, "sion"], [/sion\b/, "tion"], [/er\b/, "or"], [/or\b/, "er"], [/ary\b/, "ery"], [/ery\b/, "ary"],
+    [/e(?=[a-z]{2,}$)/, "i"], [/a(?=[a-z]{2,}$)/, "e"], [/o(?=[a-z]{2,}$)/, "u"],
+  ];
+  function misspell(word) {
+    const out = new Set();
+    const lower = word.toLowerCase();
+    S.shuffle(SPELL_RULES).forEach(([re, rep]) => {
+      if (re.test(lower)) out.add(lower.replace(re, rep));
+    });
+    // 이웃한 글자 바꾸기, 한 글자 빼기
+    for (let k = 0; k < 6; k++) {
+      const i = 1 + Math.floor(Math.random() * (lower.length - 2));
+      out.add(lower.slice(0, i) + lower[i + 1] + lower[i] + lower.slice(i + 2));
+      out.add(lower.slice(0, i) + lower.slice(i + 1));
+    }
+    if (!ALL_WORDS) ALL_WORDS = S.sets.reduce((a, s) => a.concat(s.words), []);
+    const real = new Set(ALL_WORDS.map((x) => x.word.toLowerCase()));
+    return S.shuffle(Array.from(out).filter((x) => x !== lower && x.length > 2 && !real.has(x)));
+  }
+
+  function choiceQ(w, mode, prompt, correct, wrongs, opts) {
+    const options = S.shuffle([correct].concat(wrongs.slice(0, 3)));
+    return Object.assign({ w, mode, prompt, options, answer: options.indexOf(correct) }, opts || {});
+  }
+
   function makeQuestion(w, mode) {
-    if (mode === "listen" && !P.hasTTS) mode = "en2ko";
-    if (mode === "blank" && !wordRegex(w.word).test(w.example)) mode = "ko2en";
-    if (mode === "spell") return { w, mode };
-    const ko = mode === "en2ko" || mode === "listen";
-    const field = ko ? "meaning" : "word";
-    const opts = S.shuffle([w].concat(distractors(w, 3, field)));
-    return { w, mode, opts, field };
+    if (["listen", "listen2en", "dictation"].includes(mode) && !P.hasTTS) mode = mode === "dictation" ? "spell" : "ipa";
+    if (mode === "ipa" && !ipaOf(w)) mode = "listen2en";
+    if (["blank", "blanktype"].includes(mode) && !wordRegex(w.word).test(w.example)) mode = mode === "blank" ? "ko2en" : "spell";
+    if (["spellpick", "dictation", "spell"].includes(mode) && !simpleWord(w)) mode = "ko2en";
+    if (mode === "syn" && !w.synonyms.length) mode = "en2ko";
+    if (mode === "ant" && !w.antonyms.length) mode = w.synonyms.length ? "syn" : "ko2en";
+
+    const meaning = '<div class="q-ko">' + esc(w.meaning) + ' <small class="pos">' + esc(w.pos) + "</small></div>";
+    const big = '<div class="word huge">' + esc(w.word) + "</div>";
+    const listenBtn =
+      '<div class="row gap center"><button class="btn listen" data-say="' + esc(w.word) + '" data-accent="us">🔊 다시 듣기</button>' +
+      '<button class="btn" data-slow="' + esc(w.word) + '">🐢 천천히</button></div>';
+
+    if (mode === "en2ko" || mode === "listen") {
+      const wrongs = distractors(w, 3, "meaning").map((x) => x.meaning);
+      const prompt = mode === "en2ko" ? big + sayButtons(w.word) : listenBtn + '<div class="muted">들리는 단어의 뜻을 고르세요</div>';
+      return choiceQ(w, mode, prompt, w.meaning, wrongs, { speak: true });
+    }
+    if (mode === "ko2en") return choiceQ(w, mode, meaning + '<div class="muted">알맞은 영어 단어를 고르세요</div>', w.word, distractors(w, 3, "word").map((x) => x.word));
+    if (mode === "listen2en") {
+      return choiceQ(w, mode, listenBtn + '<div class="muted">들리는 단어를 고르세요 (철자가 비슷한 보기 주의!)</div>', w.word, lookalikes(w, 3).map((x) => x.word), { speak: true });
+    }
+    if (mode === "ipa") {
+      return choiceQ(w, mode, '<div class="ipa-q">/' + esc(ipaOf(w)) + '/</div><div class="muted">이 발음기호로 읽는 단어는?</div>', w.word, lookalikes(w, 3).map((x) => x.word));
+    }
+    if (mode === "syn" || mode === "ant") {
+      const isSyn = mode === "syn";
+      const own = isSyn ? w.synonyms : w.antonyms;
+      const correct = sample(own, 1)[0];
+      const avoid = new Set([w.word].concat(w.synonyms, w.antonyms).map(norm));
+      // 반대 관계 단어를 하나 섞어서 헷갈리게
+      const trap = (isSyn ? w.antonyms : w.synonyms).filter((x) => !own.includes(x));
+      const wrongs = sample(trap, 1);
+      const field = isSyn ? "synonyms" : "antonyms";
+      distractors(w, 12, "word").forEach((x) => {
+        const cand = sample(x[field].length ? x[field] : [x.word], 1)[0];
+        if (wrongs.length < 3 && cand && !avoid.has(norm(cand)) && !wrongs.includes(cand)) wrongs.push(cand);
+      });
+      return choiceQ(
+        w,
+        mode,
+        big + '<div class="muted">' + esc(w.meaning) + '</div><div class="q-ask">' + (isSyn ? "뜻이 <b>비슷한</b> 단어는?" : "뜻이 <b>반대인</b> 단어는?") + "</div>",
+        correct,
+        wrongs
+      );
+    }
+    if (mode === "blank") {
+      const blanked = esc(w.example).replace(wordRegex(w.word), '<span class="blank">_____</span>');
+      return choiceQ(w, mode, '<div class="q-blank">' + blanked + '</div><div class="muted">' + esc(w.exampleKo) + "</div>", w.word, distractors(w, 3, "word").map((x) => x.word));
+    }
+    if (mode === "spellpick") {
+      const wrongs = misspell(w.word);
+      if (wrongs.length < 3) return makeQuestion(w, "ko2en");
+      return choiceQ(w, mode, meaning + sayButtons(w.word) + '<div class="muted">철자가 바른 것을 고르세요</div>', w.word.toLowerCase(), wrongs, { speak: true });
+    }
+
+    // ---- 주관식 ----
+    let answer = w.word;
+    let prompt = "";
+    if (mode === "spell") prompt = meaning + '<div class="muted">뜻에 맞는 영어 단어를 쓰세요</div>';
+    else if (mode === "dictation") prompt = listenBtn + '<div class="muted">들리는 단어를 철자대로 쓰세요</div>';
+    else if (mode === "blanktype") {
+      answer = w.example.match(wordRegex(w.word))[1];
+      const blanked = esc(w.example).replace(wordRegex(w.word), '<span class="blank">_____</span>');
+      prompt = '<div class="q-blank">' + blanked + '</div><div class="muted">' + esc(w.exampleKo) + "</div>" + '<div class="muted tiny">뜻: ' + esc(w.meaning) + " · 문장에 맞는 형태로 쓰세요</div>";
+    }
+    const hint = answer[0] + " " + "_ ".repeat(answer.length - 1) + "(" + answer.length + "글자)";
+    return { w, mode, prompt, typed: true, answer, hint, speak: mode === "dictation" };
   }
 
   function questionHtml(q) {
-    const w = q.w;
-    let prompt = "";
-    if (q.mode === "en2ko") prompt = '<div class="word huge">' + esc(w.word) + "</div>" + sayButtons(w.word);
-    else if (q.mode === "ko2en") prompt = '<div class="q-ko">' + esc(w.meaning) + ' <small class="pos">' + esc(w.pos) + "</small></div>";
-    else if (q.mode === "listen") prompt = '<button class="btn listen" data-say="' + esc(w.word) + '" data-accent="us">🔊 다시 듣기</button><div class="muted">들리는 단어의 뜻을 고르세요</div>';
-    else if (q.mode === "blank") {
-      const blanked = esc(w.example).replace(wordRegex(w.word), "<span class=\"blank\">_____</span>");
-      prompt = '<div class="q-blank">' + blanked + '</div><div class="muted">' + esc(w.exampleKo) + "</div>";
-    } else if (q.mode === "spell") {
-      prompt =
-        '<div class="q-ko">' + esc(w.meaning) + ' <small class="pos">' + esc(w.pos) + "</small></div>" +
-        '<div class="muted">힌트: ' + esc(w.word[0]) + " " + "_ ".repeat(w.word.length - 1) + "(" + w.word.length + "글자)</div>" +
-        '<form class="spell-form"><input id="spell-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="영어 단어를 입력하세요"><button class="btn primary">확인</button></form>' +
-        '<button class="link" id="spell-skip">모르겠어요</button>';
-      return prompt;
+    if (q.typed) {
+      return (
+        q.prompt +
+        '<div class="hint" id="hint" hidden>힌트: ' + esc(q.hint) + "</div>" +
+        '<form class="spell-form"><input id="spell-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="영어로 입력하세요"><button class="btn primary">확인</button></form>' +
+        '<div class="row gap center"><button class="link" id="spell-hint">💡 힌트 보기</button><button class="link" id="spell-skip">모르겠어요</button></div>'
+      );
     }
     return (
-      prompt +
+      q.prompt +
       '<div class="choices">' +
-      q.opts.map((o, idx) => '<button class="choice" data-idx="' + idx + '"><span class="num">' + (idx + 1) + "</span>" + esc(o[q.field]) + "</button>").join("") +
+      q.options.map((o, idx) => '<button class="choice" data-idx="' + idx + '"><span class="num">' + (idx + 1) + "</span>" + esc(o) + "</button>").join("") +
       "</div>"
     );
   }
 
   /*
-   * opts: { title, words, modes, onDone(result), timeLimit?, onAnswer? }
+   * opts: { title, words, modes, onDone(result) }
    * result: { correct, total, wrong:[word] }
    */
   function runQuiz(opts) {
     const order = S.shuffle(opts.words);
     let i = 0;
     let correct = 0;
+    let combo = 0;
     const wrong = [];
     let keyHandler = null;
+    let lastMode = null;
 
     function next() {
       if (i >= order.length) {
         document.removeEventListener("keydown", keyHandler);
         return opts.onDone({ correct, total: order.length, wrong });
       }
-      const mode = opts.modes[Math.floor(Math.random() * opts.modes.length)];
+      // 같은 유형이 연달아 나오지 않게
+      let pool = opts.modes.length > 1 ? opts.modes.filter((m) => m !== lastMode) : opts.modes;
+      const mode = pool[Math.floor(Math.random() * pool.length)];
+      lastMode = mode;
       const q = makeQuestion(order[i], mode);
+      const meta = MODES[q.mode];
       render(
-        '<div class="run-head"><button class="link" data-go="home">✕ 그만하기</button><span>' + esc(opts.title) + " · " + MODE_NAMES[q.mode] + "</span><b>" + (i + 1) + " / " + order.length + "</b></div>" +
+        '<div class="run-head"><button class="link" data-go="home">✕ 그만하기</button><span>' + esc(opts.title) + "</span><b>" + (i + 1) + " / " + order.length + "</b></div>" +
         '<div class="progress"><div style="width:' + Math.round((i / order.length) * 100) + '%"></div></div>' +
-        '<section class="card quiz">' + questionHtml(q) + '<div class="feedback" hidden></div></section>'
+        '<section class="card quiz">' +
+        '<div class="q-tags"><span class="qtag ' + meta.type + '">' + (meta.type === "obj" ? "객관식" : "주관식") + '</span><span class="qtag">' + meta.skill + "</span><span class=\"qtag plain\">" + esc(meta.name) + "</span>" +
+        (combo >= 2 ? '<span class="qtag combo">🔥 ' + combo + "연속</span>" : "") + "</div>" +
+        questionHtml(q) + '<div class="feedback" hidden></div></section>'
       );
-      if (q.mode === "listen" || q.mode === "en2ko") P.speakWord(q.w.word, "us");
+      if (q.speak) P.speakWord(q.w.word, "us");
+      $$("[data-slow]").forEach((b) => b.addEventListener("click", () => P.speakSlow(b.dataset.slow)));
       let answered = false;
 
-      function finish(ok, picked) {
+      function finish(ok, picked, typedVal) {
         if (answered) return;
         answered = true;
         S.recordAnswer(q.w, ok);
         updateTopbar();
-        if (ok) correct++;
-        else if (!wrong.includes(q.w)) wrong.push(q.w);
-        if (q.opts) {
+        if (ok) {
+          correct++;
+          combo++;
+        } else {
+          combo = 0;
+          if (!wrong.includes(q.w)) wrong.push(q.w);
+        }
+        if (q.options) {
           $$(".choice").forEach((b, idx) => {
             b.disabled = true;
-            if (q.opts[idx] === q.w) b.classList.add("right");
+            if (idx === q.answer) b.classList.add("right");
             else if (idx === picked) b.classList.add("bad");
           });
         }
+        let typedNote = "";
+        if (q.typed && typedVal) {
+          const dist = levenshtein(norm(typedVal), norm(q.answer));
+          typedNote = ok
+            ? ""
+            : '<div class="typed">내 답: <s>' + esc(typedVal) + "</s> → 정답: <b>" + esc(q.answer) + "</b>" + (dist === 1 ? " <span class=\"tag warn\">아깝다! 한 글자 차이</span>" : "") + "</div>";
+        } else if (q.typed && !ok) typedNote = '<div class="typed">정답: <b>' + esc(q.answer) + "</b></div>";
+        const ipa = ipaOf(q.w);
         const fb = $(".feedback");
         fb.hidden = false;
         fb.className = "feedback " + (ok ? "ok" : "no");
         fb.innerHTML =
-          "<b>" + (ok ? "정답! 🎉" : "아쉬워요 😢") + "</b>" +
-          '<div class="fb-word"><button class="link" data-open="' + esc(S.keyOf(q.w)) + '">' + esc(q.w.word) + "</button> " + esc(q.w.meaning) + " " + sayButtons(q.w.word) + "</div>" +
+          "<b>" + (ok ? (combo >= 3 ? "정답! 🔥 " + combo + "연속" : "정답! 🎉") : "아쉬워요 😢") + "</b>" + typedNote +
+          '<div class="fb-word"><button class="link" data-open="' + esc(S.keyOf(q.w)) + '">' + esc(q.w.word) + "</button>" +
+          (ipa ? ' <span class="ipa">/' + esc(ipa) + "/</span>" : "") + " " + esc(q.w.meaning) + " " + sayButtons(q.w.word) + "</div>" +
+          (q.mode === "syn" || q.mode === "ant"
+            ? '<div class="muted">동의어: ' + esc(q.w.synonyms.join(", ") || "-") + " · 반의어: " + esc(q.w.antonyms.join(", ") || "-") + "</div>"
+            : "") +
           '<div class="muted">' + highlight(q.w.example, q.w.word) + "</div>" +
           '<button class="btn primary" id="q-next">다음 ▶</button>';
-        if (!ok) P.speakWord(q.w.word, "us");
+        if (!ok || q.mode === "ipa" || q.mode === "spell" || q.mode === "blanktype") P.speakWord(q.w.word, "us");
         $("#q-next").focus();
         $("#q-next").addEventListener("click", () => {
           i++;
@@ -434,7 +645,7 @@
       $$(".choice").forEach((b) =>
         b.addEventListener("click", () => {
           const idx = +b.dataset.idx;
-          finish(q.opts[idx] === q.w, idx);
+          finish(idx === q.answer, idx);
         })
       );
       const form = $(".spell-form");
@@ -443,19 +654,24 @@
         input.focus();
         form.addEventListener("submit", (e) => {
           e.preventDefault();
-          const v = input.value.trim().toLowerCase();
-          if (!v) return;
+          if (answered) return;
+          const v = input.value;
+          if (!norm(v)) return;
           input.disabled = true;
-          const ok = v === q.w.word.toLowerCase();
-          if (!ok) input.classList.add("bad");
-          finish(ok);
+          const ok = norm(v) === norm(q.answer);
+          input.classList.add(ok ? "good" : "bad");
+          finish(ok, null, v.trim());
         });
-        $("#spell-skip").addEventListener("click", () => finish(false));
+        $("#spell-hint").addEventListener("click", () => ($("#hint").hidden = false));
+        $("#spell-skip").addEventListener("click", () => {
+          input.disabled = true;
+          finish(false);
+        });
       }
       document.removeEventListener("keydown", keyHandler);
       keyHandler = (e) => {
         if (e.target.tagName === "INPUT") return;
-        if (!answered && q.opts && /^[1-4]$/.test(e.key)) {
+        if (!answered && q.options && /^[1-4]$/.test(e.key)) {
           const b = $('.choice[data-idx="' + (+e.key - 1) + '"]');
           if (b) b.click();
         }
@@ -593,28 +809,46 @@
 
   // ---------- 퀴즈 ----------
   function viewQuiz() {
-    const modes = viewQuiz.modes || ["en2ko", "ko2en"];
+    const modes = viewQuiz.modes || ALL_MODES;
+    const group = (type, title) =>
+      "<h4>" + title + "</h4>" +
+      '<div class="seg wrap modes">' +
+      ALL_MODES.filter((m) => MODES[m].type === type)
+        .map((m) => '<button data-m="' + m + '" class="' + (modes.includes(m) ? "on" : "") + '">' + MODES[m].name + ' <small>' + MODES[m].skill + "</small></button>")
+        .join("") +
+      "</div>";
     render(
       '<section class="card"><h2>퀴즈</h2>' +
-      "<h3>범위</h3>" + sourcePicker(4) +
-      "<h3>문제 유형 (여러 개 선택 가능)</h3>" +
-      '<div class="seg wrap" id="modes">' +
-      Object.keys(MODE_NAMES)
-        .map((m) => '<button data-m="' + m + '" class="' + (modes.includes(m) ? "on" : "") + '">' + MODE_NAMES[m] + "</button>")
-        .join("") +
+      '<p class="muted">뜻 · 철자 · 발음을 객관식과 주관식으로 골고루 익혀요.</p>' +
+      "<h3>추천 묶음</h3>" +
+      '<div class="preset-grid">' +
+      PRESETS.map((p) => '<button class="preset" data-preset="' + p.id + '"><b>' + p.name + "</b><span>" + esc(p.desc) + "</span></button>").join("") +
       "</div>" +
+      "<h3>범위</h3>" + sourcePicker(4) +
+      "<h3>문제 유형 <small class=\"muted\">(여러 개 선택)</small></h3>" +
+      group("obj", "🔢 객관식") + group("sub", "⌨️ 주관식") +
       "<h3>문제 수</h3>" +
       '<div class="seg" id="qcount">' + [10, 20, 30].map((n) => '<button data-n="' + n + '" class="' + (n === (viewQuiz.n || 10) ? "on" : "") + '">' + n + "문제</button>").join("") + "</div>" +
       '<button class="btn primary big" id="q-start">퀴즈 시작</button>' +
       '<p class="muted tiny">틀린 단어는 자동으로 오답 노트에 저장되고, 오답 노트 단어를 연속 2번 맞히면 노트에서 빠져요.</p></section>'
     );
     bindSource();
-    $("#modes").addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      b.classList.toggle("on");
-      if (!$$("#modes .on").length) b.classList.add("on");
-    });
+    const setModes = (list) => $$(".modes button").forEach((b) => b.classList.toggle("on", list.includes(b.dataset.m)));
+    $$(".modes").forEach((el) =>
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        b.classList.toggle("on");
+        if (!$$(".modes .on").length) b.classList.add("on");
+        $$(".preset").forEach((x) => x.classList.remove("on"));
+      })
+    );
+    $$(".preset").forEach((b) =>
+      b.addEventListener("click", () => {
+        setModes(PRESETS.find((p) => p.id === b.dataset.preset).modes);
+        $$(".preset").forEach((x) => x.classList.toggle("on", x === b));
+      })
+    );
     $("#qcount").addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
@@ -622,14 +856,8 @@
       $$("#qcount button").forEach((x) => x.classList.toggle("on", x === b));
     });
     $("#q-start").addEventListener("click", () => {
-      viewQuiz.modes = $$("#modes .on").map((b) => b.dataset.m);
-      const words = sample(pickedWords(), viewQuiz.n || 10);
-      runQuiz({
-        title: "퀴즈",
-        words,
-        modes: viewQuiz.modes,
-        onDone: (res) => resultScreen(res, { title: "퀴즈 결과", retry: res.wrong.length ? () => retryLoop(res.wrong) : null }),
-      });
+      viewQuiz.modes = $$(".modes .on").map((b) => b.dataset.m);
+      startQuiz("퀴즈", sample(pickedWords(), viewQuiz.n || 10), viewQuiz.modes);
     });
   }
 
@@ -640,7 +868,7 @@
       '<section class="card"><h2>오답 노트</h2>' +
       '<p class="muted">퀴즈와 게임에서 틀린 단어가 모여요. 연속 2번 맞히면 졸업!</p>' +
       (words.length
-        ? '<div class="row gap wrap"><button class="btn primary" id="wr-cards">📇 카드로 다시 보기</button><button class="btn primary" id="wr-quiz">📝 오답 퀴즈</button><button class="btn" id="wr-spell">✍️ 철자 연습</button></div>' +
+        ? '<div class="row gap wrap"><button class="btn primary" id="wr-cards">📇 카드로 다시 보기</button><button class="btn primary" id="wr-quiz">📝 객관식 오답 퀴즈</button><button class="btn" id="wr-spell">✍️ 주관식 (쓰기·받아쓰기)</button></div>' +
           '<ul class="wordlist">' + words.map(rowHtml).join("") + "</ul>"
         : '<div class="empty">🎉 틀린 단어가 없어요!<br><button class="btn" data-go="quiz">퀴즈 풀러 가기</button></div>') +
       "</section>"
@@ -654,10 +882,10 @@
         onDone: (res) => resultScreen(res, { title: "오답 재학습 결과", extra: "남은 오답: " + S.wrongWords().length + "개", retry: res.wrong.length ? () => retryLoop(res.wrong) : null }),
       });
     $("#wr-cards").addEventListener("click", () =>
-      runFlashcards(sample(words, 20), { title: "오답 카드", onDone: () => quiz(["en2ko", "ko2en", "blank"]) })
+      runFlashcards(sample(words, 20), { title: "오답 카드", onDone: () => quiz(ALL_MODES) })
     );
-    $("#wr-quiz").addEventListener("click", () => quiz(["en2ko", "ko2en", "blank", "listen"]));
-    $("#wr-spell").addEventListener("click", () => quiz(["spell"]));
+    $("#wr-quiz").addEventListener("click", () => quiz(ALL_MODES.filter((m) => MODES[m].type === "obj")));
+    $("#wr-spell").addEventListener("click", () => quiz(["spell", "dictation", "blanktype"]));
   }
 
   // ---------- 게임 ----------
@@ -791,13 +1019,14 @@
     function ask() {
       if (done) return;
       const w = pool[Math.floor(Math.random() * pool.length)];
-      const q = makeQuestion(w, Math.random() < 0.5 ? "en2ko" : "ko2en");
+      const SPEED_MODES = ["en2ko", "ko2en", "syn", "spellpick"];
+      const q = makeQuestion(w, SPEED_MODES[Math.floor(Math.random() * SPEED_MODES.length)]);
       seen.push(w);
       const box = $("#sp-q");
       box.innerHTML = questionHtml(q);
       $$(".choice", box).forEach((b) =>
         b.addEventListener("click", () => {
-          const ok = q.opts[+b.dataset.idx] === w;
+          const ok = +b.dataset.idx === q.answer;
           S.recordAnswer(w, ok);
           if (ok) {
             combo++;
@@ -807,7 +1036,7 @@
             combo = 0;
             if (!wrongs.includes(w)) wrongs.push(w);
             b.classList.add("bad");
-            $$(".choice", box)[q.opts.indexOf(w)].classList.add("right");
+            $$(".choice", box)[q.answer].classList.add("right");
           }
           $$(".choice", box).forEach((x) => (x.disabled = true));
           $("#sp-score").textContent = score;
@@ -916,7 +1145,7 @@
   }
 
   // ---------- 라우팅 ----------
-  const routes = { home: viewHome, daily: viewDaily, words: viewWords, quiz: viewQuiz, games: viewGames, wrong: viewWrong };
+  const routes = { home: viewHome, daily: viewDaily, "daily-cards": viewDailyCards, words: viewWords, quiz: viewQuiz, games: viewGames, wrong: viewWrong };
   function route() {
     closeModal();
     const name = (location.hash || "#home").slice(1);
