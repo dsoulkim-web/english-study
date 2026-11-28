@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const DAILY_COUNT = 20;
+  const DAILY_COUNT = 30;
   const KEY = "vocab-app-v1";
 
   // ---- 단어 데이터 ----
@@ -38,7 +38,8 @@
     starred: {}, // key -> true
     daily: null, // { date, setId, keys:[], step, done }
     best: {}, // 게임 최고 기록
-    history: {}, // date -> 학습 단어 수
+    history: {}, // date -> 일별 시험 통과한 날의 단어 수 (출석)
+    days: {}, // date -> { setId, keys } 그날 받은 단어 (주간 시험 범위)
     log: {}, // date -> { answered, correct }
     startDate: null, // 앱을 처음 쓴 날 (이전 날은 결석으로 치지 않음)
     tests: [], // 주간 시험 기록 { week, date, setId, score, total, wrong:[key] }
@@ -89,7 +90,7 @@
     return a;
   }
 
-  // ---- 오늘의 20단어 ----
+  // ---- 오늘의 30단어 ----
   function getDaily() {
     // 주말(토·일)에는 새 단어를 주지 않는다
     if (window.Stats.dayType(today()) !== "study") return { date: today(), setId: state.setId, keys: [], done: true, weekend: true };
@@ -104,6 +105,7 @@
       pick = pick.concat(rest.slice(0, DAILY_COUNT - pick.length));
     }
     state.daily = { date: today(), setId: state.setId, keys: pick.map(keyOf), step: "cards", done: false };
+    state.days[today()] = { setId: state.setId, keys: state.daily.keys.slice() };
     save();
     return state.daily;
   }

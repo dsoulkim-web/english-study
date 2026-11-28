@@ -47,7 +47,7 @@
     return ymd(d);
   }
 
-  // 출석 상태 (월~금만). done: 오늘의 20단어 완료, part: 문제는 풀었지만 20단어 미완료,
+  // 출석 상태 (월~금만). done: 일별 시험 통과, part: 문제는 풀었지만 시험 미통과,
   // miss: 지난 학습일인데 기록 없음, today: 오늘(아직), future: 아직 안 온 날, before: 앱을 쓰기 전
   function dayStatus(state, d, todayStr) {
     if ((state.history || {})[d]) return "done";
@@ -58,6 +58,10 @@
     if (state.startDate && d < state.startDate) return "before";
     return "miss";
   }
+
+  // 시험 통과: 90점 초과 (90점 이하는 재시험)
+  const PASS = 0.9;
+  const isPass = (t) => t.total > 0 && t.score / t.total > PASS;
 
   // state: 앱 학습 기록 (Store.state)
   function weekStats(state, week, todayStr) {
@@ -81,8 +85,9 @@
     const studyDone = attendance.filter((a) => a.status === "done").length;
     const missed = attendance.filter((a) => a.status === "miss" || a.status === "part").map((a) => a.date);
     const learned = Object.values(state.learned || {}).filter((x) => inWeek(x.date)).length;
-    const tests = (state.tests || []).filter((t) => t.week === week);
+    const tests = (state.tests || []).filter((t) => t.week === week && (t.kind || "weekly") === "weekly");
     const best = tests.reduce((b, t) => (!b || t.score / t.total > b.score / b.total ? t : b), null);
+    const passed = tests.some(isPass);
     return {
       week,
       label: weekLabel(week),
@@ -96,12 +101,13 @@
       missed,
       tests,
       best,
+      passed,
       wrongNow: Object.keys(state.wrong || {}).length,
       totalLearned: Object.keys(state.learned || {}).length,
     };
   }
 
-  const api = { weekOf, weekDays, shiftWeek, weekLabel, weekStats, ymd, dayType, prevStudyDay, dayStatus };
+  const api = { weekOf, weekDays, shiftWeek, weekLabel, weekStats, ymd, dayType, prevStudyDay, dayStatus, isPass, PASS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Stats = api;
 })(typeof window !== "undefined" ? window : globalThis);

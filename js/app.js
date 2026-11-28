@@ -196,10 +196,9 @@
     const wrongN = S.wrongWords().length;
     const lv = S.level();
     const pct = Math.round((learned / set.words.length) * 100);
-    const dailyLabel = d.done ? "오늘의 퀴즈 한 번 더 풀기" : "오늘의 " + S.DAILY_COUNT + "단어 퀴즈 시작";
 
     render(
-      heroCard(d, set, lv, st, dailyLabel) +
+      heroCard(d, set, lv, st) +
       weeklyCard() +
       '<section class="card"><h3>빠른 퀴즈 <small class="muted">10문제</small></h3><div class="preset-grid">' +
       PRESETS.slice(0, 4)
@@ -229,6 +228,7 @@
     );
 
     if ($("#h-test")) $("#h-test").addEventListener("click", startWeeklyTest);
+    ["#h-dtest", "#h-dtest2"].forEach((id) => $(id) && $(id).addEventListener("click", startDailyTest));
     $$("[data-preset]").forEach((b) =>
       b.addEventListener("click", () => {
         const p = PRESETS.find((x) => x.id === b.dataset.preset);
@@ -258,7 +258,7 @@
   const DOW = ["월", "화", "수", "목", "금"];
   const md = (d) => Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10));
   const ATT = {
-    done: ["✓", "출석"],
+    done: ["✓", "출석(시험 통과)"],
     part: ["△", "덜 함"],
     "today-part": ["…", "하는 중"],
     miss: ["✗", "빠짐"],
@@ -274,7 +274,7 @@
         .map((a, k) => '<div class="att-' + a.status + (a.date === S.today() ? " today" : "") + '" title="' + md(a.date) + " " + ATT[a.status][1] + '"><b>' + DOW[k] + "</b><span>" + ATT[a.status][0] + "</span><i>" + md(a.date) + "</i></div>")
         .join("") +
       (withSat
-        ? '<div class="sat' + (w.best ? " on" : "") + (days[5] === S.today() ? " today" : "") + '"><b>토</b><span>' + (w.best ? Math.round((w.best.score / w.best.total) * 100) + "점" : "시험") + "</span><i>" + md(days[5]) + "</i></div>"
+        ? '<div class="sat' + (w.passed ? " on" : w.best ? " fail" : "") + (days[5] === S.today() ? " today" : "") + '"><b>토</b><span>' + (w.best ? pctOf(w.best) + "점" : "시험") + "</span><i>" + md(days[5]) + "</i></div>"
         : "") +
       "</div>"
     );
@@ -284,42 +284,56 @@
     return '<p class="missed">빠진 날: ' + w.missed.map((d) => DOW[w.attendance.findIndex((a) => a.date === d)] + "(" + md(d) + ")").join(", ") + "</p>";
   }
 
-  function heroCard(d, set, lv, st, dailyLabel) {
+  function heroCard(d, set, lv, st) {
     const St = window.Stats;
     const type = St.dayType(S.today());
     const w = St.weekStats(st, St.weekOf(S.today()));
     const xp =
       '<div class="xpbar"><div style="width:' + Math.round((lv.cur / lv.need) * 100) + '%"></div></div>' +
       '<div class="muted tiny">Lv.' + lv.lv + " · 다음 레벨까지 " + (lv.need - lv.cur) + " XP · 연속 " + st.streak + "일째 (월~금)</div>";
-    if (type === "review") {
-      const best = w.best ? Math.round((w.best.score / w.best.total) * 100) : null;
+    if (type !== "study") {
+      const wt = weeklyTestInfo();
+      const last = wt.tests[wt.tests.length - 1];
+      const status = wt.passed
+        ? '<p class="pass-msg">✅ 주간 시험 통과 (' + pctOf(wt.best) + "점)</p>"
+        : last
+        ? '<p class="fail-msg">❗ ' + last.attempt + "회차 " + pctOf(last) + "점 · 90점을 넘을 때까지 재시험이에요</p>"
+        : "";
+      const canTest = type === "review" || (last && !wt.passed);
       return (
-        '<section class="card hero review"><div class="muted">토요일 · ' + w.label + "</div><h1>주간 점검</h1>" +
+        '<section class="card hero review"><div class="muted">' + (type === "review" ? "토요일" : "일요일") + " · " + w.label + "</div>" +
+        "<h1>" + (type === "review" ? "주간 점검" : wt.passed || !last ? "오늘은 쉬는 날 😴" : "주간 재시험") + "</h1>" +
         attRow(w, false) + missedTxt(w) +
         '<div class="stat-grid">' +
         "<div><b>" + w.studyDone + "/5</b><span>출석</span></div>" +
-        "<div><b>" + w.learned + "</b><span>새 단어</span></div>" +
+        "<div><b>" + wt.weekWords.length + "</b><span>이번 주 단어</span></div>" +
         "<div><b>" + (w.accuracy == null ? "-" : w.accuracy + "%") + "</b><span>정답률</span></div>" +
-        "<div><b>" + (best == null ? "-" : best + "점") + "</b><span>주간 시험</span></div></div>" +
-        '<button class="btn primary big" id="h-test">' + (best == null ? "📝 주간 시험 보기 (" + TEST_COUNT + "문제)" : "📝 주간 시험 다시 보기") + "</button>" +
+        "<div><b>" + (wt.best ? pctOf(wt.best) + "점" : "-") + "</b><span>주간 시험</span></div></div>" +
+        status +
+        (canTest && !wt.passed
+          ? '<button class="btn ' + (last ? "warn" : "primary") + ' big" id="h-test">' + (last ? "🔁 주간 재시험 (" + (last.attempt + 1) + "회차, " : "📝 주간 시험 보기 (") + wt.count + "문제)</button>"
+          : type === "rest" ? '<p class="muted">내일(월요일)부터 새 단어 ' + S.DAILY_COUNT + "개가 다시 시작돼요.</p>" : "") +
         '<button class="link" data-go="progress">이번 주 결과 자세히 보기 ›</button>' + xp + "</section>"
       );
     }
-    if (type === "rest") {
-      return (
-        '<section class="card hero rest"><div class="muted">일요일</div><h1>오늘은 쉬는 날 😴</h1>' +
-        '<p class="muted">내일(월요일)부터 새 단어 ' + S.DAILY_COUNT + "개가 다시 시작돼요. 이번 주는 " + w.studyDone + "/5일 공부했고, 주간 시험은 " +
-        (w.best ? Math.round((w.best.score / w.best.total) * 100) + "점이었어요." : "보지 않았어요.") + "</p>" +
-        '<button class="btn big" data-go="progress">📊 이번 주 결과 보기</button>' + xp + "</section>"
-      );
-    }
+    const dt = dailyTestInfo();
+    const last = dt.tests[dt.tests.length - 1];
+    const step = (done, n, label) => '<li class="' + (done ? "done" : "") + '"><span>' + (done ? "✓" : n) + "</span>" + label + "</li>";
+    let main;
+    if (dt.passed) main = '<p class="pass-msg">✅ 오늘의 시험 통과 (' + pctOf(dt.best) + "점) · 출석 완료</p>" + '<button class="btn big" data-go="daily-list">📖 오늘의 단어 다시 보기</button>';
+    else if (last) main = '<p class="fail-msg">❗ ' + last.attempt + "회차 " + pctOf(last) + "점 · 90점을 넘을 때까지 재시험이에요</p>" + '<button class="btn warn big" id="h-dtest">🔁 재시험 (' + (last.attempt + 1) + "회차) · 순서와 문제 유형을 바꿔요</button>";
+    else if (!d.viewed) main = '<button class="btn primary big" data-go="daily-list">📖 오늘의 단어 ' + d.keys.length + "개 보기</button>";
+    else if (!d.practiced) main = '<button class="btn primary big" data-go="daily">✏️ 연습 퀴즈 풀기</button>';
+    else main = '<button class="btn primary big" id="h-dtest">📝 일별 시험 보기 (' + d.keys.length + "문제)</button>";
     return (
       '<section class="card hero">' +
-      '<div class="hero-top"><div><div class="muted">오늘의 퀴즈 · ' + esc(set.name) + "</div><h1>새 단어 " + S.DAILY_COUNT + "개 도전</h1></div>" +
-      '<div class="ring" style="--p:' + (d.done ? 100 : 0) + '">' + (d.done ? "✓" : "0/" + S.DAILY_COUNT) + "</div></div>" +
-      '<p class="muted tiny">모르는 단어도 괜찮아요. 풀고 나면 정답과 예문이 바로 나오고, 틀린 단어는 다 맞힐 때까지 다시 나와요.</p>' +
-      '<button class="btn primary big" data-go="daily">' + dailyLabel + "</button>" +
-      '<button class="link" data-go="daily-cards">📇 카드로 먼저 훑어보기</button>' + xp + "</section>"
+      '<div class="hero-top"><div><div class="muted">오늘의 단어 · ' + esc(set.name) + "</div><h1>오늘의 " + d.keys.length + "단어</h1></div>" +
+      '<div class="ring" style="--p:' + (dt.passed ? 100 : 0) + '">' + (dt.passed ? "✓" : last ? pctOf(last) : "0/" + d.keys.length) + "</div></div>" +
+      '<ol class="steps">' +
+      step(d.viewed, 1, '<button class="link" data-go="daily-list">단어 전체 보기</button>') +
+      step(d.practiced, 2, '<button class="link" data-go="daily">연습 퀴즈</button> <button class="link" data-go="daily-cards">카드</button>') +
+      step(dt.passed, 3, (d.viewed || last ? '<button class="link" id="h-dtest2">일별 시험</button>' : "일별 시험") + ' <span class="muted tiny">30단어 전부 · 90점 넘으면 통과</span>') +
+      "</ol>" + main + xp + "</section>"
     );
   }
 
@@ -330,7 +344,7 @@
     return (
       '<section class="card weekly"><h3>📅 이번 주 출석 ' + w.studyDone + "/5일</h3>" +
       attRow(w, true) + missedTxt(w) +
-      '<div class="muted tiny">오늘의 20단어를 끝내면 출석으로 기록돼요. 토요일에 주간 시험을 봐요.</div></section>'
+      '<div class="muted tiny">일별 시험을 통과하면 출석으로 기록돼요. 토요일에 주간 시험을 봐요.</div></section>'
     );
   }
 
@@ -361,21 +375,64 @@
   function viewDailyCards() {
     if (S.getDaily().weekend) return viewHome();
     const words = dailyWords();
-    runFlashcards(words, { title: "오늘의 단어 미리 보기", onDone: () => dailyQuiz(words) });
+    runFlashcards(words, { title: "오늘의 단어 카드", onDone: () => viewDailyList() });
   }
 
-  function dailyQuiz(words) {
+  // 오늘 공부할 단어 전체 보기
+  function viewDailyList() {
     const d = S.getDaily();
+    if (d.weekend) return viewHome();
+    d.viewed = true;
+    d.started = true;
+    S.save();
+    const words = dailyWords();
+    const dt = dailyTestInfo();
+    render(
+      '<section class="card"><div class="row between"><h2>📖 오늘의 단어 ' + words.length + "개</h2>" +
+      '<button class="btn small" id="dl-toggle">뜻 가리기</button></div>' +
+      '<p class="muted tiny">' + esc(S.setById[d.setId].name) + " · " + S.today() + " · 단어를 누르면 자세히 보여요. 일별 시험에는 이 " + words.length + "단어가 모두 나와요.</p>" +
+      '<ol class="daylist">' +
+      words
+        .map((w) => {
+          const ipa = ipaOf(w);
+          return (
+            '<li data-open="' + esc(S.keyOf(w)) + '"><div class="dl-head"><b>' + esc(w.word) + "</b> <small class=\"pos\">" + esc(w.pos) + "</small>" +
+            (ipa ? ' <span class="ipa">/' + esc(ipa) + "/</span>" : "") + " " + sayButtons(w.word) + "</div>" +
+            '<div class="dl-mean">' + esc(w.meaning) + "</div>" +
+            '<div class="dl-ex muted">' + highlight(w.example, w.word) + "<br>" + esc(w.exampleKo) + "</div>" +
+            (w.synonyms.length || w.antonyms.length
+              ? '<div class="dl-syn tiny">' + (w.synonyms.length ? "≒ " + esc(w.synonyms.join(", ")) : "") + (w.antonyms.length ? " ↔ " + esc(w.antonyms.join(", ")) : "") + "</div>"
+              : "") +
+            "</li>"
+          );
+        })
+        .join("") +
+      "</ol></section>" +
+      '<div class="sticky-actions"><button class="btn" data-go="daily-cards">📇 카드</button><button class="btn" data-go="daily">✏️ 연습</button>' +
+      (dt.passed ? '<button class="btn" data-go="home">🏠 홈</button>' : '<button class="btn primary" id="dl-test">📝 시험</button>') + "</div>"
+    );
+    $("#dl-toggle").addEventListener("click", (e) => {
+      const hide = $(".daylist").classList.toggle("hide-mean");
+      e.target.textContent = hide ? "뜻 보이기" : "뜻 가리기";
+    });
+    if ($("#dl-test")) $("#dl-test").addEventListener("click", startDailyTest);
+  }
+
+  // 연습 퀴즈: 정답과 예문을 바로 보여 준다 (출석은 일별 시험 통과로)
+  function dailyQuiz(words) {
     runQuiz({
-      title: "오늘의 퀴즈",
+      title: "오늘의 연습 퀴즈",
       words,
       modes: ["en2ko", "ko2en", "syn", "ant", "blank", "spellpick", "listen", "listen2en", "ipa"],
       onDone: (res) => {
-        S.completeDaily();
+        const d = S.getDaily();
+        d.practiced = true;
+        S.save();
         resultScreen(res, {
-          title: d.done ? "오늘의 퀴즈 완료!" : "퀴즈 끝!",
-          extra: "오늘 " + words.length + "단어를 공부했어요. +50 XP" + (res.wrong.length ? " · 틀린 단어는 철자까지 써 보며 다시 풀어요" : ""),
+          title: "연습 끝!",
+          extra: "이제 일별 시험을 봐요. 30단어가 모두 나오고, 90점을 넘어야 통과예요." + (res.wrong.length ? " 틀린 단어는 먼저 다시 풀어 봐도 좋아요." : ""),
           retry: res.wrong.length ? () => retryLoop(res.wrong) : null,
+          next: dailyTestInfo().passed ? null : { label: "📝 일별 시험 보기", fn: startDailyTest },
         });
       },
     });
@@ -667,13 +724,15 @@
       }
       // 같은 유형이 연달아 나오지 않게
       let pool = opts.modes.length > 1 ? opts.modes.filter((m) => m !== lastMode) : opts.modes;
-      const mode = pool[Math.floor(Math.random() * pool.length)];
+      const mode = opts.modeFor ? opts.modeFor(order[i], lastMode) : pool[Math.floor(Math.random() * pool.length)];
       lastMode = mode;
       const q = makeQuestion(order[i], mode);
+      window.__lastQ = q; // 자동 테스트용
       const meta = MODES[q.mode];
       render(
         '<div class="run-head"><button class="link" data-go="home">✕ 그만하기</button><span>' + esc(opts.title) + "</span><b>" + (i + 1) + " / " + order.length + "</b></div>" +
         '<div class="progress"><div style="width:' + Math.round((i / order.length) * 100) + '%"></div></div>' +
+        (exam && i === 0 && opts.notice ? '<div class="notice">' + opts.notice + "</div>" : "") +
         '<section class="card quiz">' +
         '<div class="q-tags"><span class="qtag ' + meta.type + '">' + (meta.type === "obj" ? "객관식" : "주관식") + '</span><span class="qtag">' + meta.skill + "</span><span class=\"qtag plain\">" + esc(meta.name) + "</span>" +
         (combo >= 2 && !exam ? '<span class="qtag combo">🔥 ' + combo + "연속</span>" : "") + "</div>" +
@@ -791,7 +850,8 @@
       '<div class="score">' + res.correct + " / " + res.total + "</div><p>" + msg + "</p>" +
       (o.extra ? '<p class="muted">' + esc(o.extra) + "</p>" : "") +
       '<div class="row gap wrap">' +
-      (o.retry ? '<button class="btn primary" id="r-retry">틀린 ' + res.wrong.length + "개 다시 풀기</button>" : "") +
+      (o.next ? '<button class="btn primary" id="r-next">' + o.next.label + "</button>" : "") +
+      (o.retry ? '<button class="btn ' + (o.next ? "" : "primary") + '" id="r-retry">틀린 ' + res.wrong.length + "개 다시 풀기</button>" : "") +
       '<button class="btn" data-go="games">🎮 게임하러 가기</button><button class="btn" data-go="home">🏠 홈</button></div>' +
       (res.wrong.length
         ? '<h3>틀린 단어 (오답 노트에 저장됨)</h3><ul class="wordlist">' + res.wrong.map(rowHtml).join("") + "</ul>"
@@ -799,6 +859,7 @@
       "</section>"
     );
     if (o.retry) $("#r-retry").addEventListener("click", o.retry);
+    if (o.next) $("#r-next").addEventListener("click", o.next.fn);
   }
 
   // ---------- 단어 목록 행 ----------
@@ -988,64 +1049,156 @@
     $("#wr-spell").addEventListener("click", () => quiz(["spell", "dictation", "blanktype"]));
   }
 
-  // ---------- 기록 (진도, 주간 시험, 로그인) ----------
-  const TEST_COUNT = 30;
+  // ---------- 시험 (일별·주간), 기록 ----------
   const TEST_MODES = ["en2ko", "ko2en", "syn", "blank", "spellpick", "listen2en", "spell", "blanktype", "dictation"];
+  const WEEKLY_MIN = 0.8; // 주간 시험은 그 주 단어의 80% 이상
   const thisWeek = () => window.Stats.weekOf(S.today());
+  const pctOf = (t) => (t.total ? Math.floor((t.score / t.total) * 100) : 0);
+  const isPass = (t) => window.Stats.isPass(t);
 
-  function testWords() {
-    const st = S.state;
-    const week = thisWeek();
-    const days = window.Stats.weekDays(week);
-    const byKey = (k) => S.wordByKey[k];
-    const weekLearned = Object.keys(st.learned).filter((k) => days.includes(st.learned[k].date)).map(byKey).filter(Boolean);
-    const wrongs = S.wrongWords();
-    let pool = Array.from(new Set(S.shuffle(weekLearned).concat(sample(wrongs, 10))));
-    if (pool.length < TEST_COUNT) {
-      const more = S.shuffle(S.learnedWords().filter((w) => !pool.includes(w)));
-      pool = pool.concat(more.slice(0, TEST_COUNT - pool.length));
-    }
-    if (pool.length < TEST_COUNT) {
-      const more = S.shuffle(S.setById[st.setId].words.filter((w) => !pool.includes(w)));
-      pool = pool.concat(more.slice(0, TEST_COUNT - pool.length));
-    }
-    return sample(pool, TEST_COUNT);
+  function dailyTestInfo() {
+    const d = S.getDaily();
+    const tests = S.state.tests.filter((t) => t.kind === "daily" && t.date === S.today() && t.setId === d.setId);
+    const best = tests.reduce((b, t) => (!b || t.score / t.total > b.score / b.total ? t : b), null);
+    return { tests, best, passed: tests.some(isPass) };
   }
 
-  function startWeeklyTest() {
+  // 이번 주(월~금)에 받은 단어 전체
+  function weekWordList(week) {
+    const days = window.Stats.weekDays(week).slice(0, 5);
+    const keys = new Set();
+    days.forEach((d) => ((S.state.days || {})[d] ? S.state.days[d].keys : []).forEach((k) => keys.add(k)));
+    if (!keys.size) Object.keys(S.state.learned).forEach((k) => days.includes(S.state.learned[k].date) && keys.add(k));
+    return Array.from(keys).map((k) => S.wordByKey[k]).filter(Boolean);
+  }
+  function weeklyTestInfo() {
     const week = thisWeek();
-    const words = testWords();
+    const weekWords = weekWordList(week);
+    const tests = S.state.tests.filter((t) => t.week === week && (t.kind || "weekly") === "weekly");
+    const best = tests.reduce((b, t) => (!b || t.score / t.total > b.score / b.total ? t : b), null);
+    const count = weekWords.length >= 10 ? Math.ceil(weekWords.length * WEEKLY_MIN) : 30;
+    return { week, weekWords, tests, best, passed: tests.some(isPass), count };
+  }
+
+  // 지난 회차와 다른 유형을 단어마다 고른다
+  function modePicker(prevModes) {
+    return (w, lastMode) => {
+      const prev = prevModes[S.keyOf(w)];
+      const okFor = (m) => !["blank", "blanktype"].includes(m) || wordRegex(w.word).test(w.example);
+      let pool = TEST_MODES.filter((m) => m !== prev && m !== lastMode && okFor(m));
+      if (!pool.length) pool = TEST_MODES.filter((m) => m !== prev);
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+  }
+
+  function runTest({ kind, title, words, prev, onSaved }) {
+    const attempt = prev.length + 1;
+    const last = prev[prev.length - 1];
     runQuiz({
-      title: "주간 시험",
+      title: title + (attempt > 1 ? " · " + attempt + "회차" : ""),
       words,
       modes: TEST_MODES,
+      modeFor: modePicker((last && last.modes) || {}),
       exam: true,
+      notice: attempt > 1 ? "🔁 재시험 " + attempt + "회차: 단어 순서와 문제 유형이 지난번과 달라요. 90점을 넘으면 통과!" : "📝 " + words.length + "문제 · 다 풀 때까지 정답은 보여 주지 않아요 · 90점을 넘으면 통과",
       onDone: (res) => {
-        const score = Math.round((res.correct / res.total) * 100);
-        const attempt = S.state.tests.filter((t) => t.week === week).length + 1;
-        S.addTest({ week, date: new Date().toISOString(), setId: S.state.setId, score: res.correct, total: res.total, attempt, wrong: res.wrong.map(S.keyOf) });
+        const modes = {};
+        res.answers.forEach((a) => (modes[S.keyOf(a.w)] = a.mode));
+        const t = {
+          kind,
+          week: thisWeek(),
+          date: kind === "daily" ? S.today() : new Date().toISOString(),
+          setId: kind === "daily" ? S.getDaily().setId : S.state.setId,
+          score: res.correct,
+          total: res.total,
+          attempt,
+          wrong: res.wrong.map(S.keyOf),
+          modes,
+        };
+        t.passed = isPass(t);
+        S.addTest(t);
+        if (onSaved) onSaved(t);
         updateTopbar();
-        render(
-          '<section class="card result"><h2>주간 시험 결과</h2>' +
-          '<div class="score">' + score + "점</div>" +
-          "<p>" + res.correct + " / " + res.total + " 정답 · " + window.Stats.weekLabel(week) + " 주 " + attempt + "번째 응시</p>" +
-          '<div class="row gap wrap">' +
-          (res.wrong.length ? '<button class="btn primary" id="t-retry">틀린 ' + res.wrong.length + "개 다시 풀기</button>" : "") +
-          '<button class="btn" data-go="progress">📊 기록 보기</button></div>' +
-          '<h3>문제별 결과</h3><ul class="answers">' +
-          res.answers
-            .map(
-              (a) =>
-                '<li class="' + (a.ok ? "ok" : "no") + '"><span>' + (a.ok ? "⭕" : "❌") + "</span>" +
-                '<div><button class="link" data-open="' + esc(S.keyOf(a.w)) + '">' + esc(a.w.word) + "</button> " + esc(a.w.meaning) +
-                '<div class="muted tiny">' + esc(MODES[a.mode].name) + (a.ok ? "" : " · 내 답: " + esc(a.given || "(모름)") + " · 정답: " + esc(a.answer)) + "</div></div></li>"
-            )
-            .join("") +
-          "</ul></section>"
-        );
-        if ($("#t-retry")) $("#t-retry").addEventListener("click", () => retryLoop(res.wrong));
+        testResult(t, res, kind);
       },
     });
+  }
+
+  function testResult(t, res, kind) {
+    const again = kind === "daily" ? startDailyTest : startWeeklyTest;
+    render(
+      '<section class="card result ' + (t.passed ? "passed" : "failed") + '"><h2>' + (kind === "daily" ? "일별 시험" : "주간 시험") + " " + t.attempt + "회차</h2>" +
+      '<div class="score">' + pctOf(t) + "점</div>" +
+      "<p>" + t.score + " / " + t.total + " 정답</p>" +
+      (t.passed
+        ? '<p class="pass-msg">🎉 통과! ' + (kind === "daily" ? "오늘 출석이 기록됐어요." : "이번 주 공부를 마쳤어요.") + "</p>"
+        : '<p class="fail-msg">90점을 넘어야 통과예요. 틀린 단어를 확인하고 재시험을 봐요. 다음 회차는 단어 순서와 문제 유형이 바뀌어요.</p>') +
+      '<div class="row gap wrap">' +
+      (t.passed ? "" : '<button class="btn warn big" id="t-again">🔁 재시험 (' + (t.attempt + 1) + "회차)</button>") +
+      (res.wrong.length ? '<button class="btn" id="t-retry">틀린 ' + res.wrong.length + "개 연습하기</button>" : "") +
+      (kind === "daily" && !t.passed ? '<button class="btn" data-go="daily-list">📖 단어 다시 보기</button>' : "") +
+      '<button class="btn" data-go="' + (t.passed ? "home" : "progress") + '">' + (t.passed ? "🏠 홈" : "📊 기록") + "</button></div>" +
+      '<h3>문제별 결과</h3><ul class="answers">' +
+      res.answers
+        .map(
+          (a) =>
+            '<li class="' + (a.ok ? "ok" : "no") + '"><span>' + (a.ok ? "⭕" : "❌") + "</span>" +
+            '<div><button class="link" data-open="' + esc(S.keyOf(a.w)) + '">' + esc(a.w.word) + "</button> " + esc(a.w.meaning) +
+            '<div class="muted tiny">' + esc(MODES[a.mode].name) + (a.ok ? "" : " · 내 답: " + esc(a.given || "(모름)") + " · 정답: " + esc(a.answer)) + "</div></div></li>"
+        )
+        .join("") +
+      "</ul></section>"
+    );
+    if ($("#t-again")) $("#t-again").addEventListener("click", again);
+    if ($("#t-retry"))
+      $("#t-retry").addEventListener("click", () =>
+        runQuiz({
+          title: "틀린 단어 연습",
+          words: res.wrong,
+          modes: ["ko2en", "spell", "dictation", "blanktype", "syn"],
+          onDone: (r) =>
+            resultScreen(r, {
+              title: "연습 끝",
+              next: t.passed ? null : { label: "🔁 재시험 (" + (t.attempt + 1) + "회차)", fn: again },
+              retry: r.wrong.length ? () => retryLoop(r.wrong) : null,
+            }),
+        })
+      );
+  }
+
+  // 일별 시험: 오늘 받은 단어 전부
+  function startDailyTest() {
+    const d = S.getDaily();
+    if (d.weekend) return viewHome();
+    d.started = true;
+    S.save();
+    const info = dailyTestInfo();
+    runTest({
+      kind: "daily",
+      title: "일별 시험",
+      words: dailyWords(),
+      prev: info.tests,
+      onSaved: (t) => t.passed && !info.passed && S.completeDaily(),
+    });
+  }
+
+  // 주간 시험: 이번 주 단어의 80% 이상 (틀렸던 단어 우선)
+  function startWeeklyTest() {
+    const info = weeklyTestInfo();
+    let words;
+    if (info.weekWords.length >= 10) {
+      const wrongKeys = new Set(Object.keys(S.state.wrong));
+      info.tests.forEach((t) => (t.wrong || []).forEach((k) => wrongKeys.add(k)));
+      const first = S.shuffle(info.weekWords.filter((w) => wrongKeys.has(S.keyOf(w))));
+      const rest = S.shuffle(info.weekWords.filter((w) => !wrongKeys.has(S.keyOf(w))));
+      words = first.concat(rest).slice(0, info.count);
+    } else {
+      // 이번 주에 공부한 단어가 거의 없으면 배운 단어와 현재 단어장에서 30문제
+      let pool = info.weekWords.concat(S.shuffle(S.learnedWords().filter((w) => !info.weekWords.includes(w))));
+      if (pool.length < 30) pool = pool.concat(S.shuffle(S.setById[S.state.setId].words.filter((w) => !pool.includes(w))));
+      words = pool.slice(0, 30);
+    }
+    runTest({ kind: "weekly", title: "주간 시험", words, prev: info.tests });
   }
 
   // 출석부: 최근 8주, 월~금 + 토 시험
@@ -1068,7 +1221,7 @@
           (w) =>
             "<tr><td>" + w.label + "</td>" +
             w.attendance.map((a) => '<td class="att-' + a.status + '">' + (a.status === "today" ? "·" : ATT[a.status][0]) + "</td>").join("") +
-            "<td>" + (w.best ? Math.round((w.best.score / w.best.total) * 100) + "점" : "-") + "</td></tr>"
+            '<td class="' + (w.passed ? "att-done" : w.best ? "att-miss" : "") + '">' + (w.best ? pctOf(w.best) + "점" : "-") + "</td></tr>"
         )
         .join("") +
       "</tbody></table></section>"
@@ -1085,29 +1238,44 @@
       const ws = St.weekStats(st, St.shiftWeek(week, -k));
       if (k === 0 || ws.attendance.some((x) => x.status !== "before") || ws.tests.length) weeks.push(ws);
     }
-    const pctTxt = (s) => (s.best ? Math.round((s.best.score / s.best.total) * 100) + "점" : "-");
+    const pctTxt = (s) => (s.best ? pctOf(s.best) + "점" + (s.passed ? "" : "✗") : "-");
+    const wt = weeklyTestInfo();
+    const wl = wt.tests[wt.tests.length - 1];
 
     const type = St.dayType(S.today());
     const testDone = !!w.best;
+    const history = wt.tests.length
+      ? '<p class="tiny">응시 기록: ' + wt.tests.map((t) => t.attempt + "회 " + pctOf(t) + "점" + (t.passed ? " ✅" : "")).join(" → ") + "</p>"
+      : "";
     let testBody;
-    if (type === "review")
+    if (wt.passed) testBody = '<p class="pass-msg">✅ 통과 (최고 ' + pctOf(wt.best) + "점)</p>" + history;
+    else if (type === "review" || (type === "rest" && wl))
       testBody =
-        '<p class="muted">이번 주에 배운 단어와 오답 노트에서 ' + TEST_COUNT + "문제가 나와요. 객관식과 주관식이 섞여 있고, 다 풀 때까지 정답은 보여 주지 않아요.</p>" +
-        (w.tests.length ? '<p class="tiny">오늘 응시 ' + w.tests.length + "번 · 최고 " + pctTxt(w) + "</p>" : "") +
-        '<button class="btn primary big" id="weekly-test">' + (w.tests.length ? "다시 응시하기" : "시험 시작") + "</button>";
-    else if (type === "rest")
-      testBody = '<p class="muted">' + (testDone ? "어제 본 주간 시험: <b>" + pctTxt(w) + "</b>" : "이번 주 시험은 어제(토요일)였어요.") + " 다음 시험은 토요일에 열려요.</p>";
-    else testBody = '<p class="muted">월~금 공부한 단어로 <b>토요일</b>에 ' + TEST_COUNT + "문제 시험을 봐요. 토요일에 이 자리에서 시작할 수 있어요.</p>";
+        '<p class="muted">이번 주 단어 ' + wt.weekWords.length + "개 중 " + wt.count + "개(80% 이상)가 나와요. 객관식과 주관식이 섞여 있고, 다 풀 때까지 정답은 보여 주지 않아요. <b>90점 이하면 통과할 때까지 재시험</b>이고, 회차마다 순서와 문제 유형이 바뀌어요.</p>" +
+        history +
+        '<button class="btn ' + (wl ? "warn" : "primary") + ' big" id="weekly-test">' + (wl ? "🔁 재시험 (" + (wl.attempt + 1) + "회차)" : "시험 시작 (" + wt.count + "문제)") + "</button>";
+    else if (type === "rest") testBody = '<p class="muted">이번 주 시험은 어제(토요일)였어요. 다음 시험은 토요일에 열려요.</p>';
+    else testBody = '<p class="muted">월~금에 받은 단어의 80% 이상으로 <b>토요일</b>에 시험을 봐요. 90점을 넘을 때까지 재시험이에요.</p>';
+    const dt = St.dayType(S.today()) === "study" ? dailyTestInfo() : null;
+    const dailyCard = dt
+      ? '<section class="card"><h3>📝 오늘의 일별 시험</h3>' +
+        (dt.tests.length
+          ? '<p class="tiny">' + dt.tests.map((t) => t.attempt + "회 " + pctOf(t) + "점" + (t.passed ? " ✅" : "")).join(" → ") + "</p>"
+          : '<p class="muted">오늘의 ' + S.getDaily().keys.length + "단어가 모두 나와요. 90점을 넘으면 출석 완료.</p>") +
+        (dt.passed ? "" : '<button class="btn ' + (dt.tests.length ? "warn" : "primary") + ' wide" id="daily-test">' + (dt.tests.length ? "🔁 재시험 (" + (dt.tests.length + 1) + "회차)" : "일별 시험 보기") + "</button>") +
+        "</section>"
+      : "";
     render(
       '<section class="card"><h3>📅 이번 주 (' + w.label + ") · 출석 " + w.studyDone + "/5일</h3>" +
       attRow(w, true) + missedTxt(w) +
-      '<div class="legend tiny"><span class="att-done">✓ 출석(20단어 완료)</span><span class="att-part">△ 덜 함</span><span class="att-miss">✗ 빠짐</span></div>' +
+      '<div class="legend tiny"><span class="att-done">✓ 출석(일별 시험 통과)</span><span class="att-part">△ 덜 함</span><span class="att-miss">✗ 빠짐</span></div>' +
       '<div class="stat-grid">' +
       '<div><b>' + w.learned + "</b><span>새로 배운 단어</span></div>" +
       '<div><b>' + w.answered + "</b><span>푼 문제</span></div>" +
       '<div><b>' + (w.accuracy == null ? "-" : w.accuracy + "%") + "</b><span>정답률</span></div>" +
       '<div><b>' + pctTxt(w) + "</b><span>주간 시험</span></div>" +
       "</div></section>" +
+      dailyCard +
       '<section class="card test-card" id="test-card"><h3>📝 주간 시험 (토요일)</h3>' + testBody + "</section>" +
       attendanceBook(weeks) +
       '<section class="card"><h3>📈 주간 기록</h3><table class="weeks"><thead><tr><th>주</th><th>출석</th><th>새 단어</th><th>정답률</th><th>시험</th></tr></thead><tbody>' +
@@ -1126,6 +1294,7 @@
       '<button class="btn wide" data-go="wrong">❗ 오답 노트 (' + S.wrongWords().length + "개)</button></section>"
     );
     if ($("#weekly-test")) $("#weekly-test").addEventListener("click", startWeeklyTest);
+    if ($("#daily-test")) $("#daily-test").addEventListener("click", startDailyTest);
   }
 
   // ---------- 게임 ----------
@@ -1385,7 +1554,7 @@
   }
 
   // ---------- 라우팅 ----------
-  const routes = { home: viewHome, daily: viewDaily, "daily-cards": viewDailyCards, words: viewWords, quiz: viewQuiz, games: viewGames, wrong: viewWrong, progress: viewProgress };
+  const routes = { home: viewHome, daily: viewDaily, "daily-cards": viewDailyCards, words: viewWords, quiz: viewQuiz, games: viewGames, wrong: viewWrong, progress: viewProgress, "daily-list": viewDailyList };
   function route() {
     closeModal();
     const name = (location.hash || "#home").slice(1);

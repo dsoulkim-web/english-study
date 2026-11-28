@@ -308,3 +308,29 @@ table.att td.att-done { color: var(--ok); font-weight: 800; }
 table.att td.att-miss { color: var(--no); font-weight: 800; background: var(--no-soft); }
 table.att td.att-part { color: var(--warn); font-weight: 800; }
 table.att td.att-before, table.att td.att-future { color: var(--muted); }
+
+/* 오늘의 단어 단계, 단어 목록, 시험 */
+ol.steps { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; gap: 6px; }
+ol.steps li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+ol.steps li > span:first-child { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--primary-soft); color: var(--primary); flex: none; }
+ol.steps li.done > span:first-child { background: var(--ok); color: #fff; }
+ol.steps .link { padding: 0; }
+.pass-msg { color: var(--ok); font-weight: 800; margin: 6px 0 10px; }
+.fail-msg { color: var(--no); font-weight: 800; margin: 6px 0 10px; }
+.notice { background: var(--primary-soft); color: var(--primary); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 13px; font-weight: 700; }
+.result.failed .score { color: var(--no); }
+.result.passed .score { color: var(--ok); }
+.week-dots div.sat.fail { background: var(--no-soft); border-color: var(--no); }
+ol.daylist { padding-left: 22px; margin: 8px 0 0; }
+ol.daylist li { padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+ol.daylist li::marker { color: var(--muted); font-size: 12px; }
+.dl-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 18px; }
+.dl-head .ipa { font-size: 13px; color: var(--muted); }
+.dl-mean { font-weight: 700; margin: 2px 0; }
+.dl-ex { font-size: 13px; line-height: 1.45; }
+.dl-syn { color: var(--muted); margin-top: 2px; }
+ol.daylist.hide-mean .dl-mean, ol.daylist.hide-mean .dl-ex br + * { filter: blur(6px); }
+ol.daylist.hide-mean .dl-mean { background: var(--line); color: transparent; border-radius: 6px; filter: none; }
+.sticky-actions { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 8px 0; }
+.sticky-actions .btn { flex: 1; box-shadow: var(--shadow); }
+.btn.small { padding: 6px 10px; font-size: 13px; }
