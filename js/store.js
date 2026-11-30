@@ -6,7 +6,7 @@
   const KEY = "vocab-app-v1";
 
   // ---- 단어 데이터 ----
-  const sets = window.WORD_SETS.map((s) => ({
+  const sets = window.WORD_SETS.filter((s) => s.words.length).map((s) => ({
     id: s.id,
     name: s.name,
     desc: s.desc,

@@ -9,8 +9,11 @@
 window.WORD_SETS = [
   { id: "middle", name: "중학 필수", desc: "중2~3·고입 수준 핵심 어휘", words: [] },
   { id: "high", name: "고교 필수", desc: "고등 내신·수능 독해 핵심 어휘", words: [] },
+  { id: "suneung", name: "수능", desc: "수능 영어 독해·듣기 빈출 어휘", words: [] },
   { id: "toeic", name: "토익", desc: "비즈니스·사무·여행 빈출 어휘", words: [] },
   { id: "teps", name: "텝스", desc: "텝스 어휘·독해 고급 어휘", words: [] },
+  { id: "toefl", name: "토플", desc: "대학 강의·학술 지문 어휘", words: [] },
+  { id: "global", name: "IELTS·SAT·GRE", desc: "해외 영어시험 고급·학술 어휘", words: [] },
 ];
 function addWords(setId, lines) {
   const set = window.WORD_SETS.find((s) => s.id === setId);
